@@ -43,3 +43,7 @@ backend-hono/supabase/.temp
 
 /.local-tasks
 .omc/
+
+# Stryker
+.stryker-tmp
+frontend/reports
