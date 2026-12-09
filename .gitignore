@@ -40,3 +40,5 @@ tmp
 backend-hono/supabase/.branches
 backend-hono/supabase/.temp
 /supabase
+
+/.local-tasks
