@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { HttpResponse, server } from "test/utils/server";
 import { vacancyClient } from "src/api/client/vacancy";
@@ -13,7 +13,7 @@ describe("vacancyClient", () => {
   const v_id = 1;
   const vacancies = new VacancyDetailOutFactory().paginated(1);
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(vacancyClient.path.list(), () => {
         return HttpResponse.json(vacancies);

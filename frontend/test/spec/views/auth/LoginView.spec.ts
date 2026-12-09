@@ -95,12 +95,9 @@ describe("LoginView", () => {
     });
 
     it("should navigates on success", async () => {
-      Object.defineProperty(window, "location", {
-        value: {
-          href: "http://localhost:3000/",
-          assign: vi.fn(),
-        },
-        writable: true,
+      vi.stubGlobal("location", {
+        href: "http://localhost:3000/",
+        assign: vi.fn(),
       });
 
       const wrapper = mount(LoginView);

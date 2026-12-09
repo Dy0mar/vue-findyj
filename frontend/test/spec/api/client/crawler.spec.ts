@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { HttpResponse, server } from "test/utils/server";
 import { crawlerClient } from "src/api/client/crawler";
@@ -10,7 +10,7 @@ describe("crawlerClient", () => {
 
   let url: undefined | URL;
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(crawlerClient.path.runParse(), ({ request }) => {
         url = new URL(request.url);

@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { ref, unref } from "vue";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpResponse, server } from "test/utils/server";
 import { callQueryFn } from "test/utils/misc";
 import { StopWordFactory } from "test/utils/factories/vacancy";
@@ -18,7 +18,7 @@ describe("stopWordsQuery", () => {
     { query: titleQuery, name: "stopWordsTitleQuery" },
     { query: descQuery, name: "stopWordsDescriptionQuery" },
   ];
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(titleQuery.client.path.list(), () => {
         return HttpResponse.json(stopWords);

@@ -1,5 +1,5 @@
 import { getRouter } from "vue-router-mock";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sMounter } from "test/utils/options";
 import { getByRole } from "test/utils/selector";
 import { VacancyStatus } from "src/constants";
@@ -110,13 +110,13 @@ describe("VacancyView", () => {
     });
 
     it("sidebar should be visible", () => {
-      Object.defineProperty(window, "innerWidth", { writable: true, value: 500 });
+      vi.stubGlobal("innerWidth", 500);
       const wrapper = render();
       expect(wrapper.findComponent({ name: "Drawer" }).exists()).toBe(true);
     });
 
     it("sidebar should change local visible", async () => {
-      Object.defineProperty(window, "innerWidth", { writable: true, value: 500 });
+      vi.stubGlobal("innerWidth", 500);
       const wrapper = render();
       await wrapper.findComponent({ name: "Drawer" }).vm.$emit("update:visible", true);
       // @ts-expect-error private property
@@ -124,7 +124,7 @@ describe("VacancyView", () => {
     });
 
     it("sidebar should show vacancy title after select", async () => {
-      Object.defineProperty(window, "innerWidth", { writable: true, value: 500 });
+      vi.stubGlobal("innerWidth", 500);
       const router = getRouter();
       await router.setQuery({ category: "Python" });
       const wrapper = render();
@@ -138,7 +138,7 @@ describe("VacancyView", () => {
     });
 
     it("sidebar should show vacancy description after select", async () => {
-      Object.defineProperty(window, "innerWidth", { writable: true, value: 500 });
+      vi.stubGlobal("innerWidth", 500);
       const router = getRouter();
       await router.setQuery({ category: "Python" });
       const wrapper = render();

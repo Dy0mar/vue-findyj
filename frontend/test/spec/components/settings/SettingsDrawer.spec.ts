@@ -1,7 +1,7 @@
 import { http } from "msw";
 import { flushPromises } from "@vue/test-utils";
 import { getRouter } from "vue-router-mock";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpResponse, server } from "test/utils/server";
 import { aMounter } from "test/utils/options";
 import { AxiosResponseFactory } from "test/utils/factories/generic";
@@ -12,8 +12,6 @@ import { stopWordsDescriptionClient } from "src/api/client/stop-words-descriptio
 import SettingsDrawer from "src/components/settings/SettingsDrawer.vue";
 
 const response = new AxiosResponseFactory().create();
-vi.spyOn(stopWordsTitleClient, "apply").mockResolvedValue(response);
-vi.spyOn(stopWordsDescriptionClient, "apply").mockResolvedValue(response);
 
 describe("SettingsDrawer", () => {
   const title = {
@@ -31,7 +29,9 @@ describe("SettingsDrawer", () => {
     }
   });
 
-  beforeAll(() => {
+  beforeEach(() => {
+    vi.spyOn(stopWordsTitleClient, "apply").mockResolvedValue(response);
+    vi.spyOn(stopWordsDescriptionClient, "apply").mockResolvedValue(response);
     server.use(
       http.get(stopWordsTitleClient.path.list(), () => {
         return HttpResponse.json([]);

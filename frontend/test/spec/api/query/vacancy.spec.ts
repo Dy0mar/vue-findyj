@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { ref, unref } from "vue";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Pages } from "src/api/query/types";
 import type { VacancyDetailOut } from "src/types/models/vacancy/vacancy";
 import { queryClient } from "src/queryClient";
@@ -25,7 +25,7 @@ describe("vacancyQuery", () => {
     search.value = undefined;
   };
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(query.client.path.list(), () => {
         return HttpResponse.json(vacancies);
@@ -84,7 +84,7 @@ describe("vacancyQuery", () => {
       queryClient.clear();
     });
 
-    beforeAll(() => {
+    beforeEach(() => {
       server.use(
         http.patch(query.client.path.detail({ v_id: vacancyId }), async ({ request }) => {
           const data = await request.json();

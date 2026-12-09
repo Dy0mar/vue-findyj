@@ -8,6 +8,8 @@ export default mergeConfig(
     test: {
       globals: true,
       environment: "jsdom",
+      restoreMocks: true,
+      unstubGlobals: true,
       exclude: [...configDefaults.exclude, "e2e/**"],
       root: fileURLToPath(new URL("./", import.meta.url)),
       // https://vitest.dev/guide/coverage.html

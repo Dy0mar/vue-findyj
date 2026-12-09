@@ -1,6 +1,6 @@
 import { http, type JsonBodyType } from "msw";
 import { flushPromises } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import type { VacancyDetailOut } from "src/types/models/vacancy/vacancy";
 import type { Paginated } from "src/types/models/extra";
@@ -37,8 +37,8 @@ const responseMock = (response: JsonBodyType) => {
 describe("VacancyList", () => {
   const vacancies = new VacancyDetailOutFactory((sequence) => {
     const preset = [
-      { id: sequence, v_id: sequence, status: VacancyStatus.NEW, read: false },
-      { id: sequence, v_id: sequence, status: VacancyStatus.NEW, read: true },
+      { id: sequence, v_id: sequence, status: VacancyStatus.NEW, read: false, full_description: "<p>Full</p>" },
+      { id: sequence, v_id: sequence, status: VacancyStatus.NEW, read: true, full_description: "<p>Full</p>" },
       { id: sequence, v_id: sequence, status: VacancyStatus.BANNED },
     ];
     return {
@@ -60,7 +60,7 @@ describe("VacancyList", () => {
     bus.all.clear();
   });
 
-  beforeAll(() => {
+  beforeEach(() => {
     responseMock(vacancies);
   });
 
@@ -115,7 +115,7 @@ describe("VacancyList", () => {
   });
 
   describe("pagination", () => {
-    beforeAll(() => {
+    beforeEach(() => {
       responseMock(new VacancyDetailOutFactory().paginated(12));
     });
 
@@ -157,7 +157,7 @@ describe("VacancyList", () => {
   });
 
   describe("card", () => {
-    beforeAll(() => {
+    beforeEach(() => {
       server.use(
         http.patch(vacancyQuery.client.path.detail({ v_id: 1 }), async ({ request }) => {
           const data = await request.json();

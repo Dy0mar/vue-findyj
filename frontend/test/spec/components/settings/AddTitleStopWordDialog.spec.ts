@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sMounter } from "test/utils/options";
 import { AxiosResponseFactory } from "test/utils/factories/generic";
 import { bus, EventNames } from "src/bus";
@@ -18,11 +18,14 @@ vi.mock("src/hooks/useMessage", () => ({
 
 const client = stopWordsTitleClient;
 const response = new AxiosResponseFactory().create();
-vi.spyOn(client, "create").mockResolvedValue(response);
-vi.spyOn(client, "apply").mockResolvedValue(response);
 
 describe("AddTitleStopWordDialog", () => {
   const render = sMounter(AddTitleStopWordDialog, { props: { visible: true } });
+
+  beforeEach(() => {
+    vi.spyOn(client, "create").mockResolvedValue(response);
+    vi.spyOn(client, "apply").mockResolvedValue(response);
+  });
 
   afterEach(successMessage.mockReset);
 

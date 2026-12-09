@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { HttpResponse, server } from "test/utils/server";
 import { stopWordsTitleClient } from "src/api/client/stop-words-title";
@@ -9,7 +9,7 @@ describe("stopWordsTitleClient", () => {
   const client = stopWordsTitleClient;
   const stopWords = new StopWordFactory().batch(1);
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(client.path.list(), () => {
         return HttpResponse.json(stopWords);

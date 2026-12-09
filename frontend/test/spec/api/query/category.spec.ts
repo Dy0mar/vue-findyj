@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { HttpResponse, server } from "test/utils/server";
 import { categoryQuery } from "src/api/query/category";
@@ -9,7 +9,7 @@ import { callQueryFn } from "test/utils/misc";
 describe("categoryQuery", () => {
   const data = new CategoryFactory().batch(1);
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(categoryQuery.client.path.list(), () => {
         return HttpResponse.json(data);

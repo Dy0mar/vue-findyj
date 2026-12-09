@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpResponse, server } from "test/utils/server";
 import { aMounter } from "test/utils/options";
 import { StopWordFactory } from "test/utils/factories/vacancy";
@@ -31,7 +31,7 @@ describe("StopWordTitle", () => {
 
   afterEach(successMessage.mockReset);
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(query.client.path.list(), () => {
         return HttpResponse.json(words);

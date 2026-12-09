@@ -1,6 +1,6 @@
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { getRouter } from "vue-router-mock";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sMounter } from "test/utils/options";
 import { AxiosResponseFactory } from "test/utils/factories/generic";
 import { bus, EventNames } from "src/bus";
@@ -19,11 +19,14 @@ vi.mock("src/hooks/useMessage", () => ({
 
 const client = stopWordsDescriptionClient;
 const response = new AxiosResponseFactory().create();
-vi.spyOn(client, "create").mockResolvedValue(response);
-vi.spyOn(client, "apply").mockResolvedValue(response);
 
 describe("AddDescriptionStopWordDialog", () => {
   const render = sMounter(AddDescriptionStopWordDialog, { props: { visible: true } });
+
+  beforeEach(() => {
+    vi.spyOn(client, "create").mockResolvedValue(response);
+    vi.spyOn(client, "apply").mockResolvedValue(response);
+  });
 
   afterEach(successMessage.mockReset);
 

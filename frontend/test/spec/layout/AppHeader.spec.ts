@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRouterMock, injectRouterMock } from "vue-router-mock";
 import { bus, EventNames } from "src/bus";
 import { VacancyStatus } from "src/constants";
@@ -13,24 +13,6 @@ import { AxiosResponseFactory } from "test/utils/factories/generic";
 import { getByAriaLabel } from "test/utils/selector";
 import AppHeader from "src/layout/AppHeader.vue";
 
-vi.spyOn(crawlerClient, "runParse");
-
-// fixme: Select matchMedia is not a function workaround
-// fixme: update primevue, check and remove it
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: vi.fn().mockImplementation((query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(), // Deprecated
-    removeListener: vi.fn(), // Deprecated
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
-});
-
 describe("AppHeader", () => {
   const router = createRouterMock();
   const categories = new CategoryFactory().batch(1);
@@ -41,7 +23,7 @@ describe("AppHeader", () => {
     }
   });
 
-  beforeAll(() => {
+  beforeEach(() => {
     server.use(
       http.get(categoryClient.path.list(), () => {
         return HttpResponse.json(categories);
@@ -60,12 +42,10 @@ describe("AppHeader", () => {
   });
 
   it("button labels should be hide when device is mobile", async () => {
-    const original = window.innerWidth;
-    Object.defineProperty(window, "innerWidth", { writable: true, value: 500 });
+    vi.stubGlobal("innerWidth", 500);
     const wrapper = await render();
     expect(getByAriaLabel(wrapper, "settings").exists()).toBe(false);
     expect(getByAriaLabel(wrapper, "Fetch new").exists()).toBe(false);
-    Object.defineProperty(window, "innerWidth", { writable: true, value: original });
   });
 
   describe("search", () => {

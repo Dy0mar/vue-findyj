@@ -1,25 +1,9 @@
 import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createRouterMock, injectRouterMock } from "vue-router-mock";
 import { sMounter } from "test/utils/options";
 import { getByAriaLabel } from "test/utils/selector";
 import CategoryButtons from "src/components/CategoryButtons.vue";
-
-// fixme: Select matchMedia is not a function workaround
-// fixme: update primevue, check and remove it
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: vi.fn().mockImplementation((query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(), // Deprecated
-    removeListener: vi.fn(), // Deprecated
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
-});
 
 describe("CategoryButtons", () => {
   const router = createRouterMock();

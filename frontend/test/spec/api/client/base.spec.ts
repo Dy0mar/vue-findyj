@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpResponse, server } from "test/utils/server";
 import { BaseAPIClient, BasePath } from "src/api/client/base";
 import { UseSessionFactory } from "test/utils/factories/external/supabase";
@@ -43,7 +43,7 @@ describe("TestClient", () => {
   describe("Response ok", () => {
     const mockHandler = vi.fn();
 
-    beforeAll(() => {
+    beforeEach(() => {
       server.use(
         http.get(testClient.path.basePath, ({ request }) => {
           mockHandler(request.headers.get("Authorization"));
@@ -86,7 +86,7 @@ describe("TestClient", () => {
   });
 
   describe("Response error", () => {
-    beforeAll(() => {
+    beforeEach(() => {
       server.use(
         http.get(testClient.path.basePath, () => {
           return new HttpResponse({ error }, { status: 401 });
@@ -106,7 +106,7 @@ describe("TestClient", () => {
     });
 
     it("should not call signOut when unauthorized when user already on auth page", async () => {
-      Object.defineProperty(window, "location", { value: { pathname: "/auth" } });
+      vi.stubGlobal("location", new URL("/auth", window.location.href));
 
       getSessionMock.mockResolvedValueOnce(error);
       await expect(testClient.check()).rejects.toThrow();
