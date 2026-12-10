@@ -184,24 +184,33 @@ describe("vacancyQuery", () => {
       expect(data?.pages[0]?.items).toStrictEqual(expect.not.arrayContaining([expect.objectContaining({ v_id })]));
     });
 
-    it("should shift the item to the previous page", async () => {
-      const page1 = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).paginated(12);
-      const page2 = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).paginated(12, 2);
-
-      const v_id = page1.items[0]!.v_id;
+    it("should shift the first item of the second page to the first page", async () => {
+      const factory = new VacancyDetailOutFactory((sequence) => ({ v_id: sequence, status: VacancyStatus.NEW }));
+      const items = factory.batch(12);
       const pages = {
-        pages: [page1, page2],
+        pages: [
+          { count: 12, items: items.slice(0, 10) },
+          { count: 12, items: items.slice(10) },
+        ],
         pageParams: [0, 10],
       } satisfies Pages<VacancyDetailOut>;
-
       queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
 
-      await query.patchVacancy().onMutate({ v_id, status: VacancyStatus.BANNED });
+      await query.patchVacancy().onMutate({ v_id: 1, status: VacancyStatus.BANNED });
 
       const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
         query.vacanciesList(status, category, search).queryKey,
       );
-      expect(data?.pages[0]?.items.length).toBe(10);
+      expect({
+        pages: data?.pages.map(({ count, items }) => ({ count, v_ids: items.map(({ v_id }) => v_id) })),
+        pageParams: data?.pageParams,
+      }).toStrictEqual({
+        pages: [
+          { count: 11, v_ids: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+          { count: 11, v_ids: [12] },
+        ],
+        pageParams: [0, 10],
+      });
     });
 
     it("If there are no items left in the cache, return an empty state", async () => {

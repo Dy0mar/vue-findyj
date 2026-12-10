@@ -10,7 +10,7 @@ import { CategoryFactory } from "test/utils/factories/category";
 import { HttpResponse, server } from "test/utils/server";
 import { aMounter } from "test/utils/options";
 import { AxiosResponseFactory } from "test/utils/factories/generic";
-import { getByAriaLabel } from "test/utils/selector";
+import { getByAriaLabel, queryByAriaLabel } from "test/utils/selector";
 import AppHeader from "src/layout/AppHeader.vue";
 
 describe("AppHeader", () => {
@@ -44,8 +44,8 @@ describe("AppHeader", () => {
   it("button labels should be hide when device is mobile", async () => {
     vi.stubGlobal("innerWidth", 500);
     const wrapper = await render();
-    expect(getByAriaLabel(wrapper, "settings").exists()).toBe(false);
-    expect(getByAriaLabel(wrapper, "Fetch new").exists()).toBe(false);
+    expect(queryByAriaLabel(wrapper, "settings").exists()).toBe(false);
+    expect(queryByAriaLabel(wrapper, "Fetch new").exists()).toBe(false);
   });
 
   describe("search", () => {
@@ -94,10 +94,13 @@ describe("AppHeader", () => {
   });
 
   describe("query params", () => {
-    it("should not set query status on mounted if query has status already", async () => {
+    it("should keep query status from the query on mount", async () => {
       await router.setQuery({ status: VacancyStatus.APPLIED });
+
       mount(AppHeader);
-      expect(router.replace).not.toHaveBeenCalledOnce();
+      await flushPromises();
+
+      expect(router.replace).toHaveBeenNthCalledWith(1, { query: { status: VacancyStatus.APPLIED } });
     });
 
     it("should update router when categories are loaded", async () => {

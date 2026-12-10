@@ -107,10 +107,11 @@ describe("TestClient", () => {
 
     it("should not call signOut when unauthorized when user already on auth page", async () => {
       vi.stubGlobal("location", new URL("/auth", window.location.href));
-
       getSessionMock.mockResolvedValueOnce(error);
-      await expect(testClient.check()).rejects.toThrow();
-      expect(signOutMock).not.toHaveBeenCalledOnce();
+
+      await expect(testClient.check()).rejects.toThrow("Request failed with status code 401");
+
+      expect(signOutMock).not.toHaveBeenCalled();
     });
   });
 });
