@@ -8,6 +8,7 @@
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "test:coverage": "vitest run --coverage",
+    "test:shuffle": "vitest run --sequence.shuffle",
     "test:ci": "NODE_OPTIONS='--trace-deprecation' vitest run --coverage",
     "test:mutation": "stryker run",
     "build-only": "vite build",
