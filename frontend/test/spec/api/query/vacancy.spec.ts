@@ -1,265 +1,362 @@
 import { http } from "msw";
-import { ref, unref } from "vue";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { effectScope, ref } from "vue";
+import { range } from "lodash";
+import { useInfiniteQuery, useMutation } from "@tanstack/vue-query";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Pages } from "src/api/query/types";
-import type { VacancyDetailOut } from "src/types/models/vacancy/vacancy";
+import type { VacancyDetailOut, VacancyStatusType } from "src/types/models/vacancy/vacancy";
 import { queryClient } from "src/queryClient";
 import { vacancyQuery } from "src/api/query/vacancy";
 import { VacancyStatus } from "src/constants";
 import { HttpResponse, server } from "test/utils/server";
-import { callQueryFn } from "test/utils/misc";
 import { VacancyDetailOutFactory } from "test/utils/factories/vacancy";
 
-describe("vacancyQuery", () => {
-  const query = vacancyQuery;
-  const vacancies = new VacancyDetailOutFactory().paginated(2);
-  const vacancyId = vacancies.items[0]!.v_id;
+type Filters = { status: VacancyStatusType; category: string; search?: string };
+type PatchVariables = { v_id: number; status?: VacancyStatusType; read?: boolean; full_description?: string | null };
 
-  const status = ref<VacancyDetailOut["status"]>(VacancyStatus.NEW);
-  const category = ref<VacancyDetailOut["category"]>("Python");
-  const search = ref<string>();
+const listUrl = vacancyQuery.client.path.list();
+const newPython: Filters = { status: VacancyStatus.NEW, category: "Python" };
+const newPythonDjango: Filters = { status: VacancyStatus.NEW, category: "Python", search: "django" };
+const appliedPython: Filters = { status: VacancyStatus.APPLIED, category: "Python" };
 
-  const restoreQueryParams = () => {
-    status.value = VacancyStatus.NEW;
-    category.value = "Python";
-    search.value = undefined;
-  };
-
-  beforeEach(() => {
-    server.use(
-      http.get(query.client.path.list(), () => {
-        return HttpResponse.json(vacancies);
-      }),
-    );
+function createVacancy(v_id: number, override: Partial<VacancyDetailOut> = {}) {
+  return new VacancyDetailOutFactory().create({
+    v_id,
+    status: VacancyStatus.NEW,
+    category: "Python",
+    read: false,
+    full_description: null,
+    ...override,
   });
+}
 
-  describe("vacancies", () => {
-    beforeEach(restoreQueryParams);
+function createVacancies(ids: number[]) {
+  return ids.map((v_id) => createVacancy(v_id));
+}
 
-    it("should have an initialPageParam", () => {
-      expect(query.vacanciesList(status, category, search).initialPageParam).toBe(0);
+function ids(from: number, to: number) {
+  return range(from, to + 1);
+}
+
+function listKey(filters: Filters) {
+  return vacancyQuery.vacanciesList(ref(filters.status), ref(filters.category), ref(filters.search)).queryKey;
+}
+
+function seedList(filters: Filters, pages: VacancyDetailOut[][], count = pages.flat().length) {
+  queryClient.setQueryData<Pages<VacancyDetailOut>>(listKey(filters), {
+    pages: pages.map((items) => ({ count, items })),
+    pageParams: pages.map((_, index) => index * 10),
+  });
+}
+
+function cachedList(filters: Filters) {
+  return queryClient.getQueryData<Pages<VacancyDetailOut>>(listKey(filters));
+}
+
+function cachedIds(filters: Filters) {
+  return cachedList(filters)?.pages.map((page) => page.items.map((item) => item.v_id));
+}
+
+function serveVacancies(vacancies: VacancyDetailOut[]) {
+  const onRequest = vi.fn();
+  server.use(
+    http.get(listUrl, ({ request }) => {
+      const params = Object.fromEntries(new URL(request.url).searchParams);
+      onRequest(params);
+      const offset = Number(params.offset);
+      return HttpResponse.json({
+        count: vacancies.length,
+        items: vacancies.slice(offset, offset + Number(params.limit)),
+      });
+    }),
+  );
+  return onRequest;
+}
+
+function onPatchOf(v_id: number) {
+  const onPatch = vi.fn();
+  server.use(
+    http.patch(vacancyQuery.client.path.detail({ v_id }), async ({ request }) => {
+      onPatch(await request.json());
+      return HttpResponse.json({});
+    }),
+  );
+  return onPatch;
+}
+
+async function loadVacancyList(filters: Filters) {
+  const status = ref(filters.status);
+  const category = ref(filters.category);
+  const search = ref(filters.search);
+  const scope = effectScope();
+  const query = scope.run(() => useInfiniteQuery(vacancyQuery.vacanciesList(status, category, search), queryClient))!;
+  onTestFinished(() => scope.stop());
+  await query.suspense();
+  return { query, status, category, search };
+}
+
+async function patchVacancy(variables: PatchVariables) {
+  const scope = effectScope();
+  const { mutateAsync } = scope.run(() => useMutation(vacancyQuery.patchVacancy(), queryClient))!;
+  onTestFinished(() => scope.stop());
+  return await mutateAsync(variables);
+}
+
+describe("vacancyQuery", () => {
+  describe("vacanciesList", () => {
+    it("should request the first page with the list filters", async () => {
+      const onRequest = serveVacancies([]);
+
+      await loadVacancyList(newPythonDjango);
+
+      expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+        status: VacancyStatus.NEW,
+        category: "Python",
+        search: "django",
+        offset: "0",
+        limit: "10",
+      });
     });
 
-    it("should return vacancies", async () => {
-      const data = await callQueryFn(query.vacanciesList(status, category, search));
-      expect(data).toStrictEqual(vacancies);
+    it("should return the first page from the server", async () => {
+      serveVacancies(createVacancies(ids(1, 12)));
+
+      const { query } = await loadVacancyList(newPython);
+
+      expect(query.data.value?.pages.map((page) => page.items.map((item) => item.v_id))).toEqual([ids(1, 10)]);
+      expect(query.data.value?.pages[0]?.count).toBe(12);
     });
 
-    it("should use reactive query key", async () => {
-      const listQuery = query.vacanciesList(status, category, search);
+    it("should request the second page from offset 10", async () => {
+      const onRequest = serveVacancies(createVacancies(ids(1, 25)));
+      const { query } = await loadVacancyList(newPython);
 
-      expect(listQuery.queryKey.map(unref)).toEqual(expect.arrayContaining([VacancyStatus.NEW, "Python", undefined]));
+      await query.fetchNextPage();
 
-      status.value = VacancyStatus.BANNED;
-      category.value = "Front-end";
-      search.value = "foo";
-
-      expect(listQuery.queryKey.map(unref)).toEqual(expect.arrayContaining([VacancyStatus.BANNED, "Front-end", "foo"]));
+      expect(onRequest).toHaveBeenLastCalledWith({
+        status: VacancyStatus.NEW,
+        category: "Python",
+        offset: "10",
+        limit: "10",
+      });
+      expect(cachedIds(newPython)).toEqual([ids(1, 10), ids(11, 20)]);
     });
 
-    it("calculates next offset based on fetched page", () => {
-      expect(query.vacanciesList(status, category, search).getNextPageParam(vacancies, [vacancies])).toBe(
-        query.PER_PAGE,
-      );
+    it("should request the third page from offset 20", async () => {
+      const onRequest = serveVacancies(createVacancies(ids(1, 25)));
+      const { query } = await loadVacancyList(newPython);
+      await query.fetchNextPage();
+
+      await query.fetchNextPage();
+
+      expect(onRequest).toHaveBeenLastCalledWith({
+        status: VacancyStatus.NEW,
+        category: "Python",
+        offset: "20",
+        limit: "10",
+      });
+      expect(cachedIds(newPython)).toEqual([ids(1, 10), ids(11, 20), ids(21, 25)]);
     });
 
-    it("calculates next offset based on fetched pages", () => {
-      expect(query.vacanciesList(status, category, search).getNextPageParam(vacancies, [vacancies, vacancies])).toBe(
-        query.PER_PAGE * 2,
-      );
-    });
+    it.each([
+      {
+        filter: "status",
+        change: (list: Awaited<ReturnType<typeof loadVacancyList>>) => (list.status.value = VacancyStatus.APPLIED),
+        expected: { status: VacancyStatus.APPLIED, category: "Python", offset: "0", limit: "10" },
+      },
+      {
+        filter: "category",
+        change: (list: Awaited<ReturnType<typeof loadVacancyList>>) => (list.category.value = "Front-end"),
+        expected: { status: VacancyStatus.NEW, category: "Front-end", offset: "0", limit: "10" },
+      },
+      {
+        filter: "search",
+        change: (list: Awaited<ReturnType<typeof loadVacancyList>>) => (list.search.value = "vue"),
+        expected: { status: VacancyStatus.NEW, category: "Python", search: "vue", offset: "0", limit: "10" },
+      },
+    ])("should request the first page again when the $filter filter changes", async ({ change, expected }) => {
+      const onRequest = serveVacancies([]);
+      const list = await loadVacancyList(newPython);
 
-    it("ignores empty pages when calculates the offset", () => {
-      expect(
-        query
-          .vacanciesList(status, category, search)
-          .getNextPageParam(vacancies, [vacancies, { ...vacancies, items: [] }]),
-      ).toBe(query.PER_PAGE);
+      change(list);
+
+      await vi.waitFor(() => expect(onRequest).toHaveBeenCalledTimes(2));
+      expect(onRequest).toHaveBeenLastCalledWith(expected);
     });
   });
 
   describe("patchVacancy", () => {
-    beforeEach(restoreQueryParams);
-    afterEach(() => {
-      queryClient.clear();
+    it("should send the change to the vacancy without its v_id", async () => {
+      const onPatch = onPatchOf(7);
+
+      await patchVacancy({ v_id: 7, status: VacancyStatus.APPLIED });
+
+      expect(onPatch).toHaveBeenCalledExactlyOnceWith({ status: VacancyStatus.APPLIED });
     });
 
-    beforeEach(() => {
-      server.use(
-        http.patch(query.client.path.detail({ v_id: vacancyId }), async ({ request }) => {
-          const data = await request.json();
-          return HttpResponse.json(data);
-        }),
-      );
-    });
+    describe("read mark", () => {
+      it("should mark the vacancy read and keep it in the list", async () => {
+        onPatchOf(2);
+        seedList(newPython, [createVacancies([1, 2, 3])]);
 
-    it("correct response patch vacancy data", async () => {
-      const data = { v_id: vacancyId, status: VacancyStatus.BANNED };
-      const result = await query.patchVacancy().mutationFn(data);
-      expect(result.data).toStrictEqual({ status: VacancyStatus.BANNED });
-    });
+        await patchVacancy({ v_id: 2, read: true });
 
-    it("should mark entry as read and set full_description by id", async () => {
-      const vacancies = new VacancyDetailOutFactory({ read: false, full_description: null }).paginated(2);
-      const pages = {
-        pages: [vacancies],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
+        expect(cachedList(newPython)?.pages[0]?.items.map(({ v_id, read }) => ({ v_id, read }))).toEqual([
+          { v_id: 1, read: false },
+          { v_id: 2, read: true },
+          { v_id: 3, read: false },
+        ]);
+      });
 
-      await query
-        .patchVacancy()
-        .onMutate({ v_id: vacancies.items[0]!.v_id, read: true, full_description: "<p>desc</p>" });
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect(data?.pages[0]?.items[0]).toStrictEqual(
-        expect.objectContaining({ read: true, full_description: "<p>desc</p>" }),
-      );
-    });
+      it("should store the full description sent with the read mark", async () => {
+        onPatchOf(2);
+        seedList(newPython, [[createVacancy(2, { full_description: null })]]);
 
-    it("should not override full_description in cache when not provided", async () => {
-      const vacancies = new VacancyDetailOutFactory({ read: false, full_description: "<p>existing</p>" }).paginated(2);
-      const pages = {
-        pages: [vacancies],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
+        await patchVacancy({ v_id: 2, read: true, full_description: "<p>Full</p>" });
 
-      await query.patchVacancy().onMutate({ v_id: vacancies.items[0]!.v_id, read: true });
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect(data?.pages[0]?.items[0]).toStrictEqual(
-        expect.objectContaining({ read: true, full_description: "<p>existing</p>" }),
-      );
-    });
+        expect(cachedList(newPython)?.pages[0]?.items[0]?.full_description).toBe("<p>Full</p>");
+      });
 
-    it("should mark entry as read by id", async () => {
-      const vacancies = new VacancyDetailOutFactory({ read: false }).paginated(2);
-      const pages = {
-        pages: [vacancies],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
+      it("should keep the cached full description when none is sent", async () => {
+        onPatchOf(2);
+        seedList(newPython, [[createVacancy(2, { full_description: "<p>Existing</p>" })]]);
 
-      await query.patchVacancy().onMutate({ v_id: vacancies.items[0]!.v_id, read: true });
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect(data?.pages[0]?.items[0]).toStrictEqual(expect.objectContaining({ read: true }));
-    });
+        await patchVacancy({ v_id: 2, read: true });
 
-    it.each([
-      { action: "read", data: { read: true } },
-      { action: "status", data: { status: VacancyStatus.BANNED } },
-    ])("should return early if oldData is undefined when change $action", async ({ data }) => {
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, undefined);
-      const result = await query.patchVacancy().onMutate({ v_id: 1, ...data });
-      expect(result).toBeUndefined();
-    });
+        expect(cachedList(newPython)?.pages[0]?.items[0]?.full_description).toBe("<p>Existing</p>");
+      });
 
-    it.each([
-      { action: "read", data: { read: true } },
-      { action: "status", data: { status: VacancyStatus.BANNED } },
-    ])("should return early if oldData.pages is undefined when change $action", async ({ data }) => {
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, {});
-      const result = await query.patchVacancy().onMutate({ v_id: 1, ...data });
-      expect(result).toBeUndefined();
-    });
+      it("should mark the vacancy read in every cached list", async () => {
+        onPatchOf(2);
+        seedList(newPython, [createVacancies([1, 2])]);
+        seedList(newPythonDjango, [createVacancies([2, 3])]);
 
-    it("should remove from cache entries by id", async () => {
-      const vacancies = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).paginated(2);
-      const v_id = vacancies.items[0]!.v_id;
-      const pages = {
-        pages: [vacancies],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
+        await patchVacancy({ v_id: 2, read: true });
 
-      await query.patchVacancy().onMutate({ v_id, status: VacancyStatus.BANNED });
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect(data?.pages[0]?.items).toStrictEqual(expect.not.arrayContaining([expect.objectContaining({ v_id })]));
-    });
-
-    it("should shift the first item of the second page to the first page", async () => {
-      const factory = new VacancyDetailOutFactory((sequence) => ({ v_id: sequence, status: VacancyStatus.NEW }));
-      const items = factory.batch(12);
-      const pages = {
-        pages: [
-          { count: 12, items: items.slice(0, 10) },
-          { count: 12, items: items.slice(10) },
-        ],
-        pageParams: [0, 10],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
-
-      await query.patchVacancy().onMutate({ v_id: 1, status: VacancyStatus.BANNED });
-
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect({
-        pages: data?.pages.map(({ count, items }) => ({ count, v_ids: items.map(({ v_id }) => v_id) })),
-        pageParams: data?.pageParams,
-      }).toStrictEqual({
-        pages: [
-          { count: 11, v_ids: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
-          { count: 11, v_ids: [12] },
-        ],
-        pageParams: [0, 10],
+        expect(cachedList(newPython)?.pages[0]?.items[1]?.read).toBe(true);
+        expect(cachedList(newPythonDjango)?.pages[0]?.items[0]?.read).toBe(true);
       });
     });
 
-    it("If there are no items left in the cache, return an empty state", async () => {
-      const page1 = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).paginated(1);
+    describe("status change", () => {
+      it("should remove the vacancy from the current list", async () => {
+        onPatchOf(2);
+        seedList(newPython, [createVacancies([1, 2, 3])]);
 
-      const v_id = page1.items[0]!.v_id;
-      const pages = {
-        pages: [page1],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
+        await patchVacancy({ v_id: 2, status: VacancyStatus.APPLIED });
 
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
+        expect(cachedIds(newPython)).toEqual([[1, 3]]);
+      });
 
-      await query.patchVacancy().onMutate({ v_id, status: VacancyStatus.BANNED });
+      it("should decrease the total count on every page", async () => {
+        onPatchOf(3);
+        seedList(newPython, [createVacancies(ids(1, 10)), createVacancies(ids(11, 15))], 15);
 
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect(data?.pages.length).toBe(0);
-      expect(data?.pageParams.length).toBe(0);
+        await patchVacancy({ v_id: 3, status: VacancyStatus.APPLIED });
+
+        expect(cachedList(newPython)?.pages.map((page) => page.count)).toEqual([14, 14]);
+      });
+
+      it("should move the first vacancy of the next page to the current page", async () => {
+        onPatchOf(3);
+        seedList(newPython, [createVacancies(ids(1, 10)), createVacancies(ids(11, 15))], 15);
+
+        await patchVacancy({ v_id: 3, status: VacancyStatus.APPLIED });
+
+        expect(cachedIds(newPython)).toEqual([[1, 2, 4, 5, 6, 7, 8, 9, 10, 11], ids(12, 15)]);
+        expect(cachedList(newPython)?.pageParams).toEqual([0, 10]);
+      });
+
+      it("should leave an empty list when the last vacancy is removed", async () => {
+        onPatchOf(5);
+        seedList(newPython, [[createVacancy(5)]]);
+
+        await patchVacancy({ v_id: 5, status: VacancyStatus.APPLIED });
+
+        expect(cachedList(newPython)).toEqual({ pages: [], pageParams: [] });
+      });
+
+      it("should keep an emptied list when another vacancy changes status", async () => {
+        onPatchOf(2);
+        seedList(newPython, []);
+
+        await patchVacancy({ v_id: 2, status: VacancyStatus.APPLIED });
+
+        expect(cachedList(newPython)).toEqual({ pages: [], pageParams: [] });
+      });
+
+      it("should remove the vacancy from every cached list of another status", async () => {
+        onPatchOf(2);
+        seedList(newPython, [createVacancies([1, 2])]);
+        seedList(newPythonDjango, [createVacancies([2, 3])]);
+
+        await patchVacancy({ v_id: 2, status: VacancyStatus.APPLIED });
+
+        expect(cachedIds(newPython)).toEqual([[1]]);
+        expect(cachedIds(newPythonDjango)).toEqual([[3]]);
+      });
+
+      it("should keep the vacancy in a list of the same status", async () => {
+        onPatchOf(2);
+        seedList(newPython, [createVacancies([1, 2])]);
+
+        await patchVacancy({ v_id: 2, status: VacancyStatus.NEW });
+
+        expect(cachedIds(newPython)).toEqual([[1, 2]]);
+      });
+
+      it("should keep the list and its count when the vacancy is not in it", async () => {
+        onPatchOf(99);
+        seedList(newPython, [createVacancies([1, 2])], 2);
+
+        await patchVacancy({ v_id: 99, status: VacancyStatus.APPLIED });
+
+        expect(cachedIds(newPython)).toEqual([[1, 2]]);
+        expect(cachedList(newPython)?.pages[0]?.count).toBe(2);
+      });
+
+      it("should mark the cached list of the new status for reload", async () => {
+        onPatchOf(2);
+        seedList(newPython, [createVacancies([1, 2])]);
+        seedList(appliedPython, [[createVacancy(8, { status: VacancyStatus.APPLIED })]]);
+
+        await patchVacancy({ v_id: 2, status: VacancyStatus.APPLIED });
+
+        expect(queryClient.getQueryState(listKey(appliedPython))?.isInvalidated).toBe(true);
+      });
+
+      it("should keep the vacancy removed when a list reload in flight finishes", async () => {
+        onPatchOf(2);
+        serveVacancies(createVacancies([1, 2]));
+        const { query } = await loadVacancyList(newPython);
+        const { promise: serverReplied, resolve: replyFromServer } = Promise.withResolvers<void>();
+        server.use(
+          http.get(listUrl, async () => {
+            await serverReplied;
+            return HttpResponse.json({ count: 2, items: createVacancies([1, 2]) });
+          }),
+        );
+        const reload = query.refetch();
+
+        await patchVacancy({ v_id: 2, status: VacancyStatus.APPLIED });
+
+        replyFromServer();
+        await reload;
+        expect(cachedIds(newPython)).toEqual([[1]]);
+      });
     });
 
-    it("should keep the cache untouched when neither read nor status is provided", async () => {
-      const vacancies = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).paginated(2);
-      const pages = {
-        pages: [vacancies],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
+    it.each([
+      { change: "read mark", variables: { v_id: 2, read: true }, body: { read: true } },
+      { change: "status", variables: { v_id: 2, status: VacancyStatus.APPLIED }, body: { status: "applied" } },
+    ])("should send the $change when the list has failed to load", async ({ variables, body }) => {
+      const onPatch = onPatchOf(2);
+      server.use(http.get(listUrl, () => new HttpResponse(null, { status: 500 })));
+      await loadVacancyList(newPython);
 
-      const result = await query.patchVacancy().onMutate({ v_id: vacancies.items[0]!.v_id });
+      await patchVacancy(variables);
 
-      expect(result).toBeUndefined();
-      expect(queryClient.getQueryData(query.vacanciesList(status, category, search).queryKey)).toStrictEqual(pages);
-    });
-
-    it("should not remove from cache entries by id if not found", async () => {
-      const vacancies = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).paginated(2);
-      const pages = {
-        pages: [vacancies],
-        pageParams: [0],
-      } satisfies Pages<VacancyDetailOut>;
-      queryClient.setQueryData(query.vacanciesList(status, category, search).queryKey, pages);
-
-      await query.patchVacancy().onMutate({ v_id: 0, status: VacancyStatus.BANNED });
-      const data = queryClient.getQueryData<Pages<VacancyDetailOut>>(
-        query.vacanciesList(status, category, search).queryKey,
-      );
-      expect(data?.pages[0]?.items.length).toBe(2);
+      expect(onPatch).toHaveBeenCalledExactlyOnceWith(body);
     });
   });
 });
