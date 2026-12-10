@@ -1,324 +1,455 @@
-import { http, type JsonBodyType } from "msw";
-import { flushPromises } from "@vue/test-utils";
+import { delay, http } from "msw";
+import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
 import type { VacancyDetailOut } from "src/types/models/vacancy/vacancy";
 import type { Paginated } from "src/types/models/extra";
-import { aMounter, sMounter } from "test/utils/options";
+import { aMounter } from "test/utils/options";
 import { VacancyDetailOutFactory } from "test/utils/factories/vacancy";
 import { HttpResponse, server } from "test/utils/server";
-import { AxiosResponseFactory } from "test/utils/factories/generic";
-import { getByRole } from "test/utils/selector";
+import { getButtonByText, getByAriaLabel, getByRole, queryByRole } from "test/utils/selector";
 import { VacancyStatus } from "src/constants";
 import { vacancyQuery } from "src/api/query/vacancy";
-import { queryClient } from "src/queryClient";
 import { bus, EventNames } from "src/bus";
+import VacancyCard from "src/views/vacancy/VacancyCard.vue";
 import VacancyList from "src/views/vacancy/VacancyList.vue";
 
-const { successMessage, errorMessage } = vi.hoisted(() => {
-  return {
-    successMessage: vi.fn(),
-    errorMessage: vi.fn(),
-  };
-});
+const { successMessage } = vi.hoisted(() => ({ successMessage: vi.fn() }));
 
 vi.mock("src/hooks/useMessage", () => ({
-  useMessage: () => ({ successMessage, errorMessage }),
+  useMessage: () => ({ successMessage, errorMessage: vi.fn() }),
 }));
 
-const responseMock = (response: JsonBodyType) => {
+const listUrl = vacancyQuery.client.path.list();
+const vacancyLink = "https://jobs.example.com/companies/testcorp/vacancies/99/";
+const exportUrl = "https://jobs.example.com/companies/testcorp/vacancies/export/";
+
+function createVacancies(count: number, override: Partial<VacancyDetailOut> = {}) {
+  return new VacancyDetailOutFactory((n) => ({
+    v_id: n,
+    title: `Vacancy ${n} title`,
+    status: VacancyStatus.NEW,
+    read: true,
+    full_description: "<p>Full</p>",
+    ...override,
+  })).batch(count);
+}
+
+function page(items: VacancyDetailOut[], count = items.length): Paginated<VacancyDetailOut> {
+  return { count, items };
+}
+
+function getCardByTitle(wrapper: VueWrapper, title: string) {
+  const cards = wrapper.findAllComponents(VacancyCard).filter((card) => card.text().includes(title));
+  if (cards.length !== 1) {
+    throw new Error(`Expected one card with title "${title}", found ${cards.length}`);
+  }
+  return cards[0]!;
+}
+
+function onPatchOf(vacancy: VacancyDetailOut) {
+  const onPatch = vi.fn();
   server.use(
-    http.get(vacancyQuery.client.path.list(), () => {
-      return HttpResponse.json(response);
+    http.patch(vacancyQuery.client.path.detail({ v_id: vacancy.v_id }), async ({ request }) => {
+      onPatch(await request.json());
+      return HttpResponse.json({});
     }),
   );
-};
+  return onPatch;
+}
 
 describe("VacancyList", () => {
-  const vacancies = new VacancyDetailOutFactory((sequence) => {
-    const preset = [
-      { id: sequence, v_id: sequence, status: VacancyStatus.NEW, read: false, full_description: "<p>Full</p>" },
-      { id: sequence, v_id: sequence, status: VacancyStatus.NEW, read: true, full_description: "<p>Full</p>" },
-      { id: sequence, v_id: sequence, status: VacancyStatus.BANNED },
-    ];
-    return {
-      ...preset[sequence - 1],
-    };
-  }).paginated(3);
-  const axiosResponse = new AxiosResponseFactory({ data: vacancies }).create();
-
-  const options = { props: { status: VacancyStatus.NEW, category: "Python" } };
+  const options = {
+    props: { status: VacancyStatus.NEW, category: "Python" },
+    global: { stubs: { "transition-group": true } },
+  };
   const render = aMounter(VacancyList, options, async (wrapper) => {
     if (wrapper) {
       await flushPromises();
-      await wrapper.vm.$nextTick();
     }
   });
-  const syncRender = sMounter(VacancyList, options);
 
   beforeEach(() => {
     bus.all.clear();
   });
 
-  beforeEach(() => {
-    responseMock(vacancies);
-  });
-
-  it("should render the component", async () => {
-    const wrapper = await render();
-    expect(wrapper.exists()).toBe(true);
-  });
-
-  it("should show loading text", async () => {
-    const wrapper = syncRender();
-    expect(getByRole(wrapper, "progressbar").exists()).toBe(true);
-  });
-
-  it("api client should be called on mounted", async () => {
-    const spy = vi.spyOn(vacancyQuery.client, "vacanciesList");
-    await render();
-    expect(spy).toHaveBeenCalledExactlyOnceWith({
-      data: { ...options.props, search: undefined, limit: 10, offset: 0 },
-    });
-  });
-
-  it("api client should be called with optional search", async () => {
-    const spy = vi.spyOn(vacancyQuery.client, "vacanciesList");
-    await render({ props: { search: "foo" } });
-    expect(spy).toHaveBeenCalledExactlyOnceWith({
-      data: { ...options.props, search: "foo", limit: 10, offset: 0 },
-    });
-  });
-
-  const loadMoreSelector = "[aria-label='Load more']";
-
-  describe("empty message", () => {
-    it("should show empty message", async () => {
-      responseMock(new VacancyDetailOutFactory().paginated(0));
-      const wrapper = await render();
-      expect(wrapper.text()).toContain("No items");
-    });
-
-    it("should not show empty message", async () => {
-      responseMock(new VacancyDetailOutFactory().paginated(1));
-      const wrapper = await render();
-      expect(wrapper.text()).not.toContain("No items");
-    });
-  });
-
-  describe("empty pagination", () => {
-    it("button load more should be hide", async () => {
-      responseMock(new VacancyDetailOutFactory().paginated(1));
-      const wrapper = await render();
-      expect(wrapper.find(loadMoreSelector).exists()).toBe(false);
-    });
-  });
-
-  describe("pagination", () => {
-    beforeEach(() => {
-      responseMock(new VacancyDetailOutFactory().paginated(12));
-    });
-
-    it("button load more should be hide on fetching", async () => {
-      const wrapper = syncRender();
-      expect(wrapper.find(loadMoreSelector).exists()).toBe(false);
-    });
-
-    it("button load more should be visible", async () => {
-      const wrapper = await render();
-      expect(wrapper.find(loadMoreSelector).exists()).toBe(true);
-    });
-
-    it("button load more should make request with offset", async () => {
-      const wrapper = await render();
-      const spy = vi.spyOn(vacancyQuery.client, "vacanciesList");
-      // the spy instance is reused between tests, drop the call made by the render above
-      spy.mockClear();
-      await wrapper.find(loadMoreSelector).trigger("click");
-      expect(spy).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ offset: 10 }) });
-    });
-  });
-
-  describe("bus event", () => {
-    it.each([undefined, "Created: 5, Removed: 5"])("should show success message", async (message) => {
-      await render();
-      bus.emit(EventNames.REFETCH_VACANCIES, message);
-      await flushPromises();
-      expect(successMessage).toHaveBeenLastCalledWith("Refresh success", message ?? "Vacancies refreshed successfully");
-    });
-
-    it("api client should be called on the event", async () => {
-      const spy = vi.spyOn(vacancyQuery.client, "vacanciesList").mockResolvedValue(axiosResponse);
-      await render();
-      bus.emit(EventNames.REFETCH_VACANCIES);
-      await flushPromises();
-      expect(spy).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe("card", () => {
-    beforeEach(() => {
+  describe("loading", () => {
+    it("should show only the spinner while vacancies are loading", async () => {
       server.use(
-        http.patch(vacancyQuery.client.path.detail({ v_id: 1 }), async ({ request }) => {
-          const data = await request.json();
-          return HttpResponse.json(data);
-        }),
-        http.patch(vacancyQuery.client.path.detail({ v_id: 2 }), async ({ request }) => {
-          const data = await request.json();
-          return HttpResponse.json(data);
+        http.get(listUrl, async () => {
+          await delay("infinite");
+          return HttpResponse.json(page([]));
         }),
       );
+
+      const wrapper = await render();
+
+      expect(getByRole(wrapper, "progressbar").exists()).toBe(true);
+      expect(wrapper.findAllComponents(VacancyCard)).toHaveLength(0);
+      expect(wrapper.text()).not.toContain("No items");
     });
 
-    it("the list has correct items length", async () => {
+    it("should hide the spinner when vacancies are loaded", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(1)))));
+
       const wrapper = await render();
-      expect(wrapper.findAllComponents({ name: "VacancyCard" }).length).toBe(3);
+
+      expect(queryByRole(wrapper, "progressbar").exists()).toBe(false);
     });
 
-    it("the list has correct items classes", async () => {
-      const wrapper = await render();
-      const [card1, card2, card3] = wrapper.findAllComponents({ name: "VacancyCard" });
-      expect(card1).toBeDefined();
-      expect(card1!.classes()).toContain("bg-sky-300");
-      expect(card2!.classes()).toContain("bg-sky-50");
-      expect(card3!.classes()).toContain("bg-red-200");
+    it("should request the first page with the list filters", async () => {
+      const onRequest = vi.fn();
+      server.use(
+        http.get(listUrl, ({ request }) => {
+          onRequest(Object.fromEntries(new URL(request.url).searchParams));
+          return HttpResponse.json(page([]));
+        }),
+      );
+
+      await render({ props: { search: "django" } });
+
+      expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+        status: VacancyStatus.NEW,
+        category: "Python",
+        search: "django",
+        offset: "0",
+        limit: "10",
+      });
     });
 
-    it("the list has correct items classes when selected", async () => {
+    it.each([
+      { prop: "status", value: VacancyStatus.APPLIED },
+      { prop: "category", value: "Go" },
+      { prop: "search", value: "vue" },
+    ])("should request the first page again when the $prop filter changes", async ({ prop, value }) => {
+      const onRequest = vi.fn();
+      server.use(
+        http.get(listUrl, ({ request }) => {
+          onRequest(Object.fromEntries(new URL(request.url).searchParams));
+          return HttpResponse.json(page([]));
+        }),
+      );
       const wrapper = await render();
-      const [card1] = wrapper.findAllComponents({ name: "VacancyCard" });
 
-      expect(card1).toBeDefined();
-      expect(card1!.classes()).not.toContain("border-pink-400");
-      expect(card1!.classes()).not.toContain("bg-pink-200");
-
-      await card1!.trigger("click");
+      await wrapper.setProps({ [prop]: value });
       await flushPromises();
-      await wrapper.vm.$nextTick();
-      expect(card1!.classes()).toContain("border-pink-600");
-      expect(card1!.classes()).toContain("bg-pink-200");
-      expect(
-        card1!.classes().filter((token) => token.startsWith("bg")).length,
-        "should be only 1 background class",
-      ).toBe(1);
+
+      const initial = { status: VacancyStatus.NEW, category: "Python", offset: "0", limit: "10" };
+      expect(onRequest.mock.calls).toStrictEqual([[initial], [{ ...initial, [prop]: value }]]);
     });
 
-    it("should not calls request on a card click when full_description is set", async () => {
-      const spy = vi.spyOn(vacancyQuery.client, "patchVacancy");
+    it("should report the total count on the bus", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(2), 12))));
+      const onCount = vi.fn();
+      bus.on(EventNames.COUNT_VACANCIES, onCount);
+
+      await render();
+
+      expect(onCount).toHaveBeenCalledExactlyOnceWith(12);
+    });
+  });
+
+  describe("list", () => {
+    it("should show cards with vacancies from the server", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(2)))));
+
       const wrapper = await render();
-      const [card1] = wrapper.findAllComponents({ name: "VacancyCard" });
-      await card1?.trigger("click");
-      await flushPromises();
-      expect(spy).not.toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: { read: true } }));
+
+      expect(wrapper.text()).toContain("Vacancy 1 title");
+      expect(wrapper.text()).toContain("Vacancy 2 title");
+      expect(wrapper.text()).not.toContain("No items");
     });
 
-    it("should not calls request on a card click when vacancy read already", async () => {
-      const spy = vi.spyOn(vacancyQuery.client, "patchVacancy");
+    it("should show the empty message when there are no vacancies", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page([]))));
+
       const wrapper = await render();
-      const [, card2] = wrapper.findAllComponents({ name: "VacancyCard" });
-      await card2?.trigger("click");
-      await flushPromises();
-      expect(spy).not.toHaveBeenCalled();
-    });
 
-    it("calls request on change status", async () => {
-      const spy = vi.spyOn(vacancyQuery.client, "patchVacancy");
+      expect(wrapper.text()).toContain("No items");
+    });
+  });
+
+  describe("load more", () => {
+    it("should hide load more when all vacancies are loaded", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(2)))));
+
       const wrapper = await render();
-      const [card1] = wrapper.findAllComponents({ name: "VacancyCard" });
-      card1?.vm.$emit("change-status", { v_id: 2, status: VacancyStatus.APPLIED });
-      await flushPromises();
-      expect(spy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: { status: VacancyStatus.APPLIED } }));
+
+      expect(wrapper.text()).not.toContain("Load more");
     });
 
-    describe("onCardSelect with missing full_description", () => {
-      const vacancyLink = "https://jobs.example.com/companies/testcorp/vacancies/99/";
-      const exportUrl = "https://jobs.example.com/companies/testcorp/vacancies/export/";
+    it("should show load more when the server has more vacancies", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(10), 12))));
 
-      const page: Paginated<VacancyDetailOut> = {
-        count: 1,
-        items: [
-          {
-            id: 1,
-            v_id: 99,
-            badges: [],
-            title: "Test",
-            description: "test",
-            full_description: null,
-            link: vacancyLink,
-            date: "today",
-            company: "testcorp",
-            salary: null,
-            status: VacancyStatus.NEW,
-            comment: "",
-            cities: "",
-            status_display: "new",
-            read: false,
-            category: "Python",
-          },
-        ],
-      };
+      const wrapper = await render();
 
-      beforeEach(() => {
-        const s = ref<VacancyDetailOut["status"]>(VacancyStatus.NEW as VacancyDetailOut["status"]);
-        const c = ref<VacancyDetailOut["category"]>("Python" as VacancyDetailOut["category"]);
-        const q = ref<string | undefined>(undefined);
-        queryClient.setQueryData(vacancyQuery.vacanciesList(s, c, q).queryKey, { pages: [page], pageParams: [0] });
-      });
+      expect(wrapper.text()).toContain("Load more");
+    });
 
-      it("should call fetch and emit selected when fetch fails", async () => {
-        const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false } as Response);
-        const wrapper = await render();
-        expect(wrapper.findComponent({ name: "VacancyCard" }).exists()).toBe(true);
-        await wrapper.findComponent({ name: "VacancyCard" }).trigger("click");
-        await flushPromises();
-        expect(fetchSpy).toHaveBeenCalledWith(exportUrl, expect.any(Object));
-        expect(wrapper.emitted("selected")).toBeDefined();
-      });
+    it("should append the next page when load more is clicked", async () => {
+      const vacancies = createVacancies(12);
+      server.use(
+        http.get(listUrl, ({ request }) => {
+          const offset = Number(new URL(request.url).searchParams.get("offset"));
+          return HttpResponse.json(page(vacancies.slice(offset, offset + 10), 12));
+        }),
+      );
+      const wrapper = await render();
 
-      it("should call fetch and patch when fetch succeeds", async () => {
-        const desc = "<p>Full job description</p>";
-        server.use(
-          http.patch(vacancyQuery.client.path.detail({ v_id: 99 }), async ({ request }) => {
-            const data = await request.json();
-            return HttpResponse.json(data);
-          }),
-        );
-        const patchSpy = vi.spyOn(vacancyQuery.client, "patchVacancy");
-        vi.spyOn(globalThis, "fetch").mockResolvedValue({
-          ok: true,
-          json: async () => [{ link: vacancyLink, description: desc }],
-        } as Response);
-        const wrapper = await render();
-        expect(wrapper.findComponent({ name: "VacancyCard" }).exists()).toBe(true);
-        await wrapper.findComponent({ name: "VacancyCard" }).trigger("click");
-        await flushPromises();
-        expect(patchSpy).toHaveBeenCalledWith(
-          expect.objectContaining({ data: expect.objectContaining({ full_description: desc }) }),
-        );
-      });
+      await getButtonByText(wrapper, "Load more").trigger("click");
+      await flushPromises();
 
-      it("should emit selected without fetch when link has no company", async () => {
-        const badPage = { ...page, items: [{ ...page.items[0]!, link: "https://example.com/no-company-here" }] };
-        const s = ref<VacancyDetailOut["status"]>(VacancyStatus.NEW as VacancyDetailOut["status"]);
-        const c = ref<VacancyDetailOut["category"]>("Python" as VacancyDetailOut["category"]);
-        const q = ref<string | undefined>(undefined);
-        queryClient.setQueryData(vacancyQuery.vacanciesList(s, c, q).queryKey, { pages: [badPage], pageParams: [0] });
-        const wrapper = await render();
-        await wrapper.findComponent({ name: "VacancyCard" }).trigger("click");
-        await flushPromises();
-        expect(wrapper.emitted("selected")).toBeDefined();
-      });
+      expect(wrapper.findAllComponents(VacancyCard)).toHaveLength(12);
+      expect(wrapper.text()).toContain("Vacancy 12 title");
+      expect(wrapper.text()).not.toContain("Load more");
+    });
 
-      it("should emit selected when export has no matching vacancy", async () => {
-        vi.spyOn(globalThis, "fetch").mockResolvedValue({
-          ok: true,
-          json: async () => [{ link: "https://other.link", description: "desc" }],
-        } as Response);
-        const wrapper = await render();
-        await wrapper.findComponent({ name: "VacancyCard" }).trigger("click");
-        await flushPromises();
-        expect(wrapper.emitted("selected")).toBeDefined();
-      });
+    it("should hide load more while the next page is loading", async () => {
+      const vacancies = createVacancies(12);
+      server.use(
+        http.get(listUrl, async ({ request }) => {
+          const offset = Number(new URL(request.url).searchParams.get("offset"));
+          if (offset > 0) {
+            await delay("infinite");
+          }
+          return HttpResponse.json(page(vacancies.slice(0, 10), 12));
+        }),
+      );
+      const wrapper = await render();
+
+      await getButtonByText(wrapper, "Load more").trigger("click");
+
+      expect(wrapper.text()).not.toContain("Load more");
+    });
+  });
+
+  describe("card click", () => {
+    it("should mark only the clicked card as current", async () => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(2)))));
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Vacancy 2 title").trigger("click");
+
+      expect(getCardByTitle(wrapper, "Vacancy 1 title").attributes("aria-current")).toBeUndefined();
+      expect(getCardByTitle(wrapper, "Vacancy 2 title").attributes("aria-current")).toBe("true");
+    });
+
+    it("should emit selected with the vacancy without updating it or requesting export when it has full description", async () => {
+      const [vacancy] = createVacancies(1, { link: vacancyLink });
+      const onPatch = onPatchOf(vacancy!);
+      const onExport = vi.fn();
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page([vacancy!]))),
+        http.get(exportUrl, () => {
+          onExport();
+          return HttpResponse.json([]);
+        }),
+      );
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Vacancy 1 title").trigger("click");
+      await flushPromises();
+
+      expect(onPatch).not.toHaveBeenCalled();
+      expect(onExport).not.toHaveBeenCalled();
+      expect(wrapper.emitted("selected")).toStrictEqual([[vacancy]]);
+    });
+  });
+
+  describe("card click without full description", () => {
+    function createUnloaded() {
+      return createVacancies(1, {
+        v_id: 99,
+        title: "Unloaded title",
+        read: false,
+        full_description: null,
+        link: vacancyLink,
+      })[0]!;
+    }
+
+    it("should load the description from export, mark the vacancy read and emit it", async () => {
+      const unloaded = createUnloaded();
+      const onPatch = vi.fn();
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page([unloaded]))),
+        http.get(exportUrl, () => HttpResponse.json([{ link: vacancyLink, description: "<p>Exported</p>" }])),
+        http.patch(vacancyQuery.client.path.detail({ v_id: 99 }), async ({ request }) => {
+          onPatch(await request.json());
+          return HttpResponse.json({});
+        }),
+      );
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Unloaded title").trigger("click");
+      await flushPromises();
+
+      expect(onPatch).toHaveBeenCalledExactlyOnceWith({ read: true, full_description: "<p>Exported</p>" });
+      expect(wrapper.emitted("selected")).toStrictEqual([
+        [{ ...unloaded, read: true, full_description: "<p>Exported</p>" }],
+      ]);
+    });
+
+    it("should show the description marker on the card after export", async () => {
+      const unloaded = createUnloaded();
+      onPatchOf(unloaded);
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page([unloaded]))),
+        http.get(exportUrl, () => HttpResponse.json([{ link: vacancyLink, description: "<p>Exported</p>" }])),
+      );
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Unloaded title").trigger("click");
+      await flushPromises();
+
+      expect(getByAriaLabel(getCardByTitle(wrapper, "Unloaded title"), "has full description").exists()).toBe(true);
+    });
+
+    it("should emit the vacancy as is without updating it when export fails", async () => {
+      const unloaded = createUnloaded();
+      const onPatch = onPatchOf(unloaded);
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page([unloaded]))),
+        http.get(exportUrl, () => new HttpResponse(null, { status: 500 })),
+      );
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Unloaded title").trigger("click");
+      await flushPromises();
+
+      expect(onPatch).not.toHaveBeenCalled();
+      expect(wrapper.emitted("selected")).toStrictEqual([[unloaded]]);
+    });
+
+    it.each([
+      { case: "no matching vacancy", item: { link: "https://other.link", description: "<p>Other</p>" } },
+      { case: "the vacancy with an empty description", item: { link: vacancyLink, description: "" } },
+      { case: "the vacancy without a description", item: { link: vacancyLink } },
+    ])("should emit the vacancy as is without updating it when export has $case", async ({ item }) => {
+      const unloaded = createUnloaded();
+      const onPatch = onPatchOf(unloaded);
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page([unloaded]))),
+        http.get(exportUrl, () => HttpResponse.json([item])),
+      );
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Unloaded title").trigger("click");
+      await flushPromises();
+
+      expect(onPatch).not.toHaveBeenCalled();
+      expect(wrapper.emitted("selected")).toStrictEqual([[unloaded]]);
+    });
+
+    it("should emit the vacancy without requesting export when the link has no company", async () => {
+      const unloaded = createUnloaded();
+      const noCompany = { ...unloaded, link: "https://jobs.example.com/vacancies/99/" };
+      const onExport = vi.fn();
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page([noCompany]))),
+        http.get("https://jobs.example.com/*", () => {
+          onExport();
+          return HttpResponse.json([]);
+        }),
+      );
+      const wrapper = await render();
+
+      await getCardByTitle(wrapper, "Unloaded title").trigger("click");
+      await flushPromises();
+
+      expect(onExport).not.toHaveBeenCalled();
+      expect(wrapper.emitted("selected")).toStrictEqual([[noCompany]]);
+    });
+  });
+
+  describe("status change", () => {
+    function setup() {
+      const onPatch = vi.fn();
+      server.use(
+        http.get(listUrl, () => HttpResponse.json(page(createVacancies(2)))),
+        http.patch(vacancyQuery.client.path.detail({ v_id: 1 }), async ({ request }) => {
+          onPatch(await request.json());
+          return HttpResponse.json({});
+        }),
+      );
+      return { onPatch };
+    }
+
+    it("should send the new status to the server", async () => {
+      const { onPatch } = setup();
+      const wrapper = await render();
+
+      await getButtonByText(getCardByTitle(wrapper, "Vacancy 1 title"), "applied").trigger("click");
+      await flushPromises();
+
+      expect(onPatch).toHaveBeenCalledExactlyOnceWith({ status: VacancyStatus.APPLIED });
+    });
+
+    it("should remove the card from the list", async () => {
+      setup();
+      const wrapper = await render();
+
+      await getButtonByText(getCardByTitle(wrapper, "Vacancy 1 title"), "applied").trigger("click");
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain("Vacancy 1 title");
+      expect(wrapper.text()).toContain("Vacancy 2 title");
+    });
+
+    it("should clear the selection", async () => {
+      setup();
+      const wrapper = await render();
+
+      await getButtonByText(getCardByTitle(wrapper, "Vacancy 1 title"), "applied").trigger("click");
+      await flushPromises();
+
+      expect(wrapper.emitted("selected")).toStrictEqual([[undefined]]);
+    });
+
+    it("should remove the current mark from the selected card", async () => {
+      setup();
+      const wrapper = await render();
+      await getCardByTitle(wrapper, "Vacancy 2 title").trigger("click");
+
+      await getButtonByText(getCardByTitle(wrapper, "Vacancy 1 title"), "applied").trigger("click");
+      await flushPromises();
+
+      expect(getCardByTitle(wrapper, "Vacancy 2 title").attributes("aria-current")).toBeUndefined();
+    });
+
+    it("should show a success message", async () => {
+      setup();
+      const wrapper = await render();
+
+      await getButtonByText(getCardByTitle(wrapper, "Vacancy 1 title"), "applied").trigger("click");
+      await flushPromises();
+
+      expect(successMessage).toHaveBeenCalledExactlyOnceWith("Status change", "Vacancy status changed successfully");
+    });
+  });
+
+  describe("refetch event", () => {
+    it("should reload the list", async () => {
+      const responses = [page(createVacancies(1)), page(createVacancies(1, { title: "Fresh title" }))];
+      server.use(http.get(listUrl, () => HttpResponse.json(responses.shift())));
+      const wrapper = await render();
+
+      bus.emit(EventNames.REFETCH_VACANCIES);
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("Fresh title");
+      expect(wrapper.text()).not.toContain("Vacancy 1 title");
+    });
+
+    it.each([
+      { message: undefined, expected: "Vacancies refreshed successfully" },
+      { message: "Created: 5, Removed: 5", expected: "Created: 5, Removed: 5" },
+    ])("should show a success message $expected", async ({ message, expected }) => {
+      server.use(http.get(listUrl, () => HttpResponse.json(page(createVacancies(1)))));
+      await render();
+
+      bus.emit(EventNames.REFETCH_VACANCIES, message);
+      await flushPromises();
+
+      expect(successMessage).toHaveBeenCalledExactlyOnceWith("Refresh success", expected);
     });
   });
 });

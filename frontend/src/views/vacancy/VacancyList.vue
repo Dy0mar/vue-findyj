@@ -71,14 +71,7 @@ async function onCardSelect(vacancy: VacancyDetailOut) {
     return;
   }
 
-  const resp = await fetch(`${u.origin}/companies/${company}/vacancies/export/`, {
-    headers: {
-      Accept: "*/*",
-      "User-Agent":
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      Referer: `${u.origin}/`,
-    },
-  });
+  const resp = await fetch(`${u.origin}/companies/${company}/vacancies/export/`);
 
   if (!resp.ok) {
     emit("selected", vacancy);
@@ -111,6 +104,7 @@ watch(count, (value) => {
         v-for="vacancy in vacancies"
         :key="vacancy.v_id"
         :vacancy="vacancy"
+        :aria-current="selected?.v_id === vacancy.v_id || undefined"
         :class="[
           { 'bg-sky-300': vacancy.status === VacancyStatus.NEW && !vacancy.read && selected?.v_id !== vacancy.v_id },
           { 'bg-sky-50': vacancy.status === VacancyStatus.NEW && selected?.v_id !== vacancy.v_id },
