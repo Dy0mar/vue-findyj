@@ -73,3 +73,86 @@ export function getButtonByText(wrapper: WrapperSelector, text: string) {
   }
   return buttons[0]!;
 }
+
+/**
+ * Finds the texts of all headings of the given level, trimmed.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param level - The heading level.
+ * @returns The texts in document order; empty when there are no such headings.
+ */
+export function queryAllHeadingTexts(wrapper: WrapperSelector, level: number) {
+  return wrapper.findAll(`h${level}`).map((heading) => heading.text().trim());
+}
+
+/**
+ * Finds the block headed by the single heading of the given level with the given text,
+ * i.e. the element that directly contains that heading.
+ * Throws when no heading or more than one heading matches.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param level - The heading level.
+ * @param text - The exact visible text of the heading.
+ * @returns The DOMWrapper of the block.
+ */
+export function getSectionByHeading(wrapper: WrapperSelector, level: number, text: string) {
+  const headings = wrapper.findAll(`h${level}`).filter((heading) => heading.text().trim() === text);
+  if (headings.length !== 1) {
+    throw new Error(`Expected one heading of level ${level} with text "${text}", found ${headings.length}`);
+  }
+  return new DOMWrapper(headings[0]!.element.parentElement!);
+}
+
+/**
+ * Finds a single `<p>` whose visible text, trimmed, equals the given text.
+ * Throws when no paragraph or more than one paragraph matches.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param text - The exact visible text of the paragraph.
+ * @returns The DOMWrapper of the found paragraph.
+ */
+export function getParagraphByText(wrapper: WrapperSelector, text: string) {
+  const paragraphs = wrapper.findAll("p").filter((paragraph) => paragraph.text().trim() === text);
+  if (paragraphs.length !== 1) {
+    throw new Error(`Expected one paragraph with text "${text}", found ${paragraphs.length}`);
+  }
+  return paragraphs[0]!;
+}
+
+/**
+ * Finds a single link whose visible text, trimmed, equals the given text.
+ * Throws when no link or more than one link matches.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param text - The exact visible text of the link.
+ * @returns The DOMWrapper of the found link.
+ */
+export function getLinkByText(wrapper: WrapperSelector, text: string) {
+  const links = wrapper.findAll("a").filter((link) => link.text().trim() === text);
+  if (links.length !== 1) {
+    throw new Error(`Expected one link with text "${text}", found ${links.length}`);
+  }
+  return links[0]!;
+}
+
+/**
+ * Finds the texts marked up with a `<span>` inside `<article>` elements.
+ * Meant for test content that is wrapped in an `<article>` and has no spans of its own.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The texts in document order; empty when nothing is marked.
+ */
+export function queryAllMarkedTexts(wrapper: WrapperSelector) {
+  return wrapper.findAll("article span").map((span) => span.text());
+}
+
+/**
+ * Finds the backdrop of an open dialog: the element that directly contains it.
+ * Throws when there is no dialog.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The DOMWrapper of the backdrop.
+ */
+export function getDialogBackdrop(wrapper: WrapperSelector) {
+  return new DOMWrapper(getByRole(wrapper, "dialog").element.parentElement!);
+}
