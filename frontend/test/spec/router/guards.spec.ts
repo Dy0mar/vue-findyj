@@ -1,86 +1,77 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { RouteLocationNormalizedFactory } from "test/utils/factories/external/router";
-import { before } from "src/router/guards";
-import { Names } from "src/router/names";
-import { UseSessionFactory } from "test/utils/factories/external/supabase";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getSessionMock } = vi.hoisted(() => {
-  return {
-    getSessionMock: vi.fn(),
-  };
-});
+const getSession = vi.hoisted(() => vi.fn());
 
-vi.mock("@supabase/supabase-js", () => {
-  const mockClient = {
-    auth: {
-      getSession: getSessionMock,
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({ auth: { getSession } }),
+}));
+
+describe("navigation guards", () => {
+  const signedIn = { data: { session: { access_token: "token" } }, error: null };
+  const signedOut = { data: { session: null }, error: null };
+
+  async function createAppRouter() {
+    const { default: router } = await import("src/router");
+    return router;
+  }
+
+  beforeEach(() => {
+    vi.resetModules();
+    getSession.mockReset();
+  });
+
+  it.each([
+    { user: "a signed out user", answer: signedOut, url: "/", destination: "/auth/login", name: "auth:login" },
+    { user: "a signed out user", answer: signedOut, url: "/auth", destination: "/auth/login", name: "auth:login" },
+    {
+      user: "a signed out user",
+      answer: signedOut,
+      url: "/auth/login",
+      destination: "/auth/login",
+      name: "auth:login",
     },
-  };
-  return { createClient: vi.fn(() => mockClient) };
-});
+    { user: "a signed in user", answer: signedIn, url: "/", destination: "/", name: "vacancy:index" },
+    { user: "a signed in user", answer: signedIn, url: "/auth", destination: "/", name: "vacancy:index" },
+    { user: "a signed in user", answer: signedIn, url: "/auth/login", destination: "/", name: "vacancy:index" },
+  ])("should take $user from $url to $destination", async ({ answer, url, destination, name }) => {
+    getSession.mockResolvedValue(answer);
+    const router = await createAppRouter();
 
-// Test the guard functions in isolation without the Vue Router.
-describe("before guards", () => {
-  const to = new RouteLocationNormalizedFactory().create();
-  const from = new RouteLocationNormalizedFactory().create();
-  const session = new UseSessionFactory().authenticated();
-  const error = new UseSessionFactory().error();
-  const next = vi.fn();
+    await router.push(url);
 
-  afterEach(() => {
-    next.mockReset();
-    getSessionMock.mockReset();
+    expect(router.currentRoute.value.path).toBe(destination);
+    expect(router.currentRoute.value.name).toBe(name);
   });
 
-  it("should redirect to auth if not authenticated", async () => {
-    getSessionMock.mockResolvedValue(error);
-    to.path = "/";
+  it("should take the user to sign in when the session is gone by the next navigation", async () => {
+    getSession.mockResolvedValue(signedIn);
+    const router = await createAppRouter();
+    await router.push("/");
+    getSession.mockResolvedValue(signedOut);
 
-    for (const guard of before) {
-      await guard(to, from, next);
-    }
+    await router.push("/?status=applied");
 
-    expect(next).toHaveBeenCalledTimes(2);
-    expect(next).toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
-    expect(next).not.toHaveBeenCalledWith({ name: Names.HOME.INDEX });
+    expect(router.currentRoute.value.path).toBe("/auth/login");
   });
 
-  it("should redirect to home from auth if authenticated", async () => {
-    getSessionMock.mockResolvedValue(session);
-    to.path = "/auth";
+  it("should take the user from the login page home once the session appears", async () => {
+    getSession.mockResolvedValue(signedOut);
+    const router = await createAppRouter();
+    await router.push("/auth/login");
+    getSession.mockResolvedValue(signedIn);
 
-    for (const guard of before) {
-      await guard(to, from, next);
-    }
+    await router.push("/auth/login?attempt=2");
 
-    expect(next).toHaveBeenCalledTimes(2);
-    expect(next).not.toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
-    expect(next).toHaveBeenCalledWith({ name: Names.HOME.INDEX });
+    expect(router.currentRoute.value.fullPath).toBe("/");
   });
 
-  it("should not redirect to home from auth if not authenticated", async () => {
-    getSessionMock.mockResolvedValue(error);
-    to.path = "/auth";
+  it("should show the destination in the address bar of the browser", async () => {
+    getSession.mockResolvedValue(signedOut);
+    window.history.replaceState({}, "", "/");
+    const router = await createAppRouter();
 
-    for (const guard of before) {
-      await guard(to, from, next);
-    }
+    await router.push("/");
 
-    expect(next).toHaveBeenCalledTimes(2);
-    expect(next).not.toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
-    expect(next).not.toHaveBeenCalledWith({ name: Names.HOME.INDEX });
-  });
-
-  it("should not redirect to home any path if authenticated", async () => {
-    getSessionMock.mockResolvedValue(session);
-    to.path = "/any";
-
-    for (const guard of before) {
-      await guard(to, from, next);
-    }
-
-    expect(next).toHaveBeenCalledTimes(2);
-    expect(next).not.toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
-    expect(next).not.toHaveBeenCalledWith({ name: Names.HOME.INDEX });
+    expect(window.location.pathname).toBe("/auth/login");
   });
 });

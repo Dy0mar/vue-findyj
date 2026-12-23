@@ -1,37 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
-import { mount } from "@vue/test-utils";
 import { useMessage } from "src/hooks/useMessage";
 
-const toast = {
-  add: vi.fn(),
-};
+const add = vi.hoisted(() => vi.fn());
 
 vi.mock("primevue/usetoast", () => ({
-  useToast: () => toast,
+  useToast: () => ({ add }),
 }));
 
-const TestComponent = defineComponent((props, ctx) => {
-  const { successMessage, errorMessage } = useMessage();
-  ctx.expose({ successMessage, errorMessage });
-  return () => h("div");
-});
-
 describe("useMessage", () => {
-  beforeEach(toast.add.mockReset);
+  beforeEach(() => {
+    add.mockReset();
+  });
 
-  it.each([
-    { callbackName: "successMessage", severity: "success" },
-    { callbackName: "errorMessage", severity: "error" },
-  ])("$callbackName show message with provided params", async ({ callbackName, severity }) => {
-    const wrapper = mount(TestComponent);
+  it("should add a success toast for 3 seconds", () => {
+    const { successMessage } = useMessage();
 
-    await wrapper.vm[callbackName]("Title", "Message");
+    successMessage("Saved", "Changes are stored");
 
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-      severity,
-      summary: "Title",
-      detail: "Message",
+    expect(add).toHaveBeenCalledExactlyOnceWith({
+      severity: "success",
+      summary: "Saved",
+      detail: "Changes are stored",
+      life: 3000,
+    });
+  });
+
+  it("should add an error toast for 3 seconds", () => {
+    const { errorMessage } = useMessage();
+
+    errorMessage("Failed", "Changes are lost");
+
+    expect(add).toHaveBeenCalledExactlyOnceWith({
+      severity: "error",
+      summary: "Failed",
+      detail: "Changes are lost",
       life: 3000,
     });
   });

@@ -1,38 +1,37 @@
-import type { RouteRecordRaw } from "vue-router";
 import { describe, expect, it } from "vitest";
-import router from "src/router";
+import { createMemoryHistory, createRouter } from "vue-router";
+import { routes } from "src/router/routes";
+import AppLayout from "src/layout/AppLayout.vue";
+import VacancyView from "src/views/vacancy/VacancyView.vue";
+import AuthView from "src/views/auth/AuthView.vue";
+import LoginView from "src/views/auth/LoginView.vue";
 
 describe("routes", () => {
-  const { routes } = router.options;
+  const createAppRoutes = () => createRouter({ history: createMemoryHistory(), routes });
 
-  const walk = (routes: readonly RouteRecordRaw[], cb: (route: RouteRecordRaw) => void) => {
-    routes.forEach((route) => {
-      cb(route);
-      if (route.children) walk(route.children, cb);
-    });
-  };
+  it.each([
+    { from: "the path /", target: "/", path: "/", name: "vacancy:index" },
+    { from: "the name home:index", target: { name: "home:index" }, path: "/", name: "vacancy:index" },
+    { from: "the path /auth", target: "/auth", path: "/auth/login", name: "auth:login" },
+    { from: "the name auth:index", target: { name: "auth:index" }, path: "/auth/login", name: "auth:login" },
+    { from: "the path /auth/login", target: "/auth/login", path: "/auth/login", name: "auth:login" },
+  ])("should lead from $from to $name at $path", async ({ target, path, name }) => {
+    const router = createAppRoutes();
 
-  it("should have a path for each route", () => {
-    walk(routes, (route) => {
-      expect(route.path).toBeDefined();
-    });
+    await router.push(target);
+
+    expect(router.currentRoute.value.path).toBe(path);
+    expect(router.currentRoute.value.name).toBe(name);
   });
 
-  it("should have a name for each route", () => {
-    walk(routes, (route) => {
-      expect(route.name).toBeDefined();
-    });
-  });
+  it.each([
+    { url: "/", page: "the vacancy page inside the app layout", views: [AppLayout, VacancyView] },
+    { url: "/auth/login", page: "the login page inside the auth page", views: [AuthView, LoginView] },
+  ])("should show $page at $url", async ({ url, views }) => {
+    const router = createAppRoutes();
 
-  it("should have a component or components for each route", () => {
-    walk(routes, (route) => {
-      expect(route.component || route.components, `"${String(route.name || route.path)}"`).toBeDefined();
-    });
-  });
+    await router.push(url);
 
-  it("uses dynamic imports for components", () => {
-    walk(routes, (route) => {
-      expect(route.component).toBeInstanceOf(Function);
-    });
+    expect(router.currentRoute.value.matched.map((record) => record.components?.default)).toEqual(views);
   });
 });
