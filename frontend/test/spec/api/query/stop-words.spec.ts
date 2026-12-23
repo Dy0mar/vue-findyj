@@ -1,4 +1,4 @@
-import { http } from "msw";
+import { delay, http } from "msw";
 import { effectScope, ref } from "vue";
 import { useMutation, useQuery } from "@tanstack/vue-query";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -156,6 +156,14 @@ describe.each([
       expect(list.data.value).toEqual(words);
       expect(otherList.data.value).toEqual(other.words);
     });
+
+    it("should report an error when the server fails to load the words", async () => {
+      server.use(http.get(url, () => new HttpResponse(null, { status: 500 })));
+
+      const { list } = mountList(query);
+
+      await vi.waitFor(() => expect(list.error.value).toMatchObject({ response: { status: 500 } }));
+    });
   });
 
   describe("create", () => {
@@ -166,6 +174,14 @@ describe.each([
 
       expect(onCreate).toHaveBeenCalledExactlyOnceWith({ word: "remote" });
     });
+
+    it("should reject when the server fails", async () => {
+      server.use(http.post(url, () => new HttpResponse(null, { status: 500 })));
+
+      const result = createWord(query, "remote");
+
+      await expect(result).rejects.toMatchObject({ response: { status: 500 } });
+    });
   });
 
   describe("delete", () => {
@@ -175,6 +191,14 @@ describe.each([
       await deleteWord(query, 2);
 
       expect(onDelete).toHaveBeenCalledExactlyOnceWith(`${url}/2`);
+    });
+
+    it("should reject when the server fails", async () => {
+      server.use(http.delete(`${url}/2`, () => new HttpResponse(null, { status: 500 })));
+
+      const result = deleteWord(query, 2);
+
+      await expect(result).rejects.toMatchObject({ response: { status: 500 } });
     });
   });
 
@@ -212,13 +236,23 @@ describe.each([
       expect(otherList.data.value).toEqual(other.words);
     });
 
-    it("should reject when the server fails", async () => {
+    it("should stay pending while the list is reloading", async () => {
       serveStopWords({ url, words });
-      server.use(http[method](path, () => new HttpResponse(null, { status: 500 })));
+      await loadList(query);
+      const onReload = vi.fn();
+      const onDone = vi.fn();
+      server.use(
+        http.get(url, async () => {
+          onReload();
+          await delay("infinite");
+        }),
+      );
 
-      const result = run();
+      void run().then(onDone);
+      await vi.waitFor(() => expect(onReload).toHaveBeenCalledOnce());
+      await waitForSideEffects();
 
-      await expect(result).rejects.toMatchObject({ response: { status: 500 } });
+      expect(onDone).not.toHaveBeenCalled();
     });
 
     it("should not reload the list when the server fails", async () => {

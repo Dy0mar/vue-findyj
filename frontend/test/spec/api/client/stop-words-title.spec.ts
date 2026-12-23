@@ -27,6 +27,7 @@ describe("stopWordsTitleClient", () => {
       method: "POST",
       path: "/v1/api/stop-words/title",
       query: {},
+      contentType: "application/json",
       body: { word: "junior" },
     });
     expect(response.data).toEqual({ id: 3, word: "junior" });

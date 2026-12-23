@@ -148,13 +148,14 @@ describe("SettingsDrawer", () => {
   });
 
   it.each([
-    { button: "Apply title stop word", path: "/v1/api/stop-words/title/apply", query: {} },
+    { sends: "send no category", button: "Apply title stop word", path: "/v1/api/stop-words/title/apply", query: {} },
     {
+      sends: "send the category",
       button: "Apply description stop word",
       path: "/v1/api/stop-words/description/apply",
       query: { category: "Python" },
     },
-  ])("should send the right query on $button when the URL has a category", async ({ button, path, query }) => {
+  ])("should $sends on $button when the URL has a category", async ({ button, path, query }) => {
     const wrapper = await render();
     await getRouter().setQuery({ category: "Python", status: "applied" });
 

@@ -47,6 +47,15 @@ describe("CategoryButtons", () => {
     expect(queryAllButtonTexts(wrapper)).toStrictEqual(["Go", "Rust"]);
   });
 
+  it("should offer only the new categories in the select after the list is replaced", async () => {
+    const wrapper = await renderLoaded();
+    await wrapper.setProps({ categories: ["Go", "Rust"] });
+
+    await getByRole(wrapper, "combobox").trigger("click");
+
+    expect(queryAllOptionTexts(wrapper)).toStrictEqual(["Go", "Rust"]);
+  });
+
   it.each([
     { name: "a known category", category: "Vue", selected: "Vue" },
     { name: "an unknown category", category: "Go", selected: "Python" },

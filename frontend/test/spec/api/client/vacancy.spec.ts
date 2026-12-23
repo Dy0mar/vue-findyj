@@ -48,6 +48,7 @@ describe("vacancyClient", () => {
       method: "PATCH",
       path: "/v1/api/vacancies/7",
       query: {},
+      contentType: "application/json",
       body,
     });
     expect(response.data).toEqual({ v_id: 7 });

@@ -27,6 +27,7 @@ describe("stopWordsDescriptionClient", () => {
       method: "POST",
       path: "/v1/api/stop-words/description",
       query: {},
+      contentType: "application/json",
       body: { word: "gambling" },
     });
     expect(response.data).toEqual({ id: 3, word: "gambling" });

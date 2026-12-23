@@ -2,6 +2,7 @@ import { delay, http } from "msw";
 import { enableAutoUnmount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
+import { getRouter } from "vue-router-mock";
 import Toast from "primevue/toast";
 import { HttpResponse, server } from "test/utils/server";
 import { aMounter } from "test/utils/options";
@@ -97,6 +98,16 @@ describe("AddTitleStopWordDialog", () => {
   });
 
   it("should create the word, apply it and then ask to refetch vacancies on Save and apply", async () => {
+    const wrapper = await render();
+
+    await save(wrapper, "remote", "Save and apply");
+    await waitForSuccess(wrapper);
+
+    expect(log.mock.calls).toStrictEqual([[create], [apply], ["refetch vacancies"]]);
+  });
+
+  it("should apply without a query when the URL has a category", async () => {
+    await getRouter().setQuery({ category: "QA" });
     const wrapper = await render();
 
     await save(wrapper, "remote", "Save and apply");

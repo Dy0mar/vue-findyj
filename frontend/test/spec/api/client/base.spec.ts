@@ -46,6 +46,10 @@ class ThingClient extends BaseAPIClient {
     return this.client.get(this.path.run());
   }
 
+  create() {
+    return this.client.post(this.path.list(), {});
+  }
+
   detail(id: number) {
     return this.client.get(this.path.detail(id));
   }
@@ -115,6 +119,21 @@ describe("BaseAPIClient", () => {
       );
 
       await thingClient.list();
+
+      expect(onRequest).toHaveBeenCalledExactlyOnceWith("Bearer token-123");
+    });
+
+    it("should send the access token of the session on a POST", async () => {
+      getSessionMock.mockResolvedValue({ data: { session: { access_token: "token-123" } } });
+      const onRequest = vi.fn();
+      server.use(
+        http.post("/v1/api/things", ({ request }) => {
+          onRequest(request.headers.get("Authorization"));
+          return HttpResponse.json({});
+        }),
+      );
+
+      await thingClient.create();
 
       expect(onRequest).toHaveBeenCalledExactlyOnceWith("Bearer token-123");
     });
