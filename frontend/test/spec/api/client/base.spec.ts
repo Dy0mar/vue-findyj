@@ -59,13 +59,17 @@ describe("TestClient", () => {
 
     it("should get session data", async () => {
       getSessionMock.mockResolvedValueOnce(session);
+
       await testClient.check();
+
       expect(getSessionMock).toHaveBeenCalledOnce();
     });
 
     it("should return correct response data", async () => {
       getSessionMock.mockResolvedValueOnce(session);
+
       const response = await testClient.check();
+
       expect(response.data).toBe("");
     });
 
@@ -74,6 +78,7 @@ describe("TestClient", () => {
       getSessionMock.mockResolvedValueOnce(resp);
 
       await testClient.check();
+
       expect(mockHandler).toHaveBeenCalledWith(`Bearer ${resp.data.session.access_token}`);
     });
 
@@ -81,6 +86,7 @@ describe("TestClient", () => {
       getSessionMock.mockResolvedValueOnce({ data: { session: null } });
 
       await testClient.check();
+
       expect(mockHandler).toHaveBeenCalledWith(null);
     });
   });
@@ -101,7 +107,9 @@ describe("TestClient", () => {
 
     it("should call signOut when unauthorized", async () => {
       getSessionMock.mockResolvedValueOnce(error);
+
       await expect(testClient.check()).rejects.toThrow("Request failed with status code 401");
+
       expect(signOutMock).toHaveBeenCalledOnce();
     });
 

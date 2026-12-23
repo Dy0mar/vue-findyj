@@ -31,8 +31,8 @@ describe("LoginView", () => {
   describe("state", () => {
     it("renders the login button correctly on initial load", () => {
       const wrapper = mount(LoginView);
-      const submitButton = wrapper.findComponent({ name: "Button" });
 
+      const submitButton = wrapper.findComponent({ name: "Button" });
       expect(submitButton.exists()).toBe(true);
       expect(submitButton.props("loading")).toBe(false);
       expect(submitButton.props("disabled")).toBeFalsy();
@@ -89,8 +89,10 @@ describe("LoginView", () => {
       await submitForm(wrapper);
 
       expect(submitButton.props("loading")).toBe(true);
+
       resolveSignIn({ error: null });
       await flushPromises();
+
       expect(submitButton.props("loading")).toBe(false);
     });
 
@@ -105,6 +107,7 @@ describe("LoginView", () => {
       await submitForm(wrapper);
       resolveSignIn({ error: null });
       await flushPromises();
+
       expect(window.location.assign).toHaveBeenCalledExactlyOnceWith("/");
     });
 
@@ -114,6 +117,7 @@ describe("LoginView", () => {
       await submitForm(wrapper);
       resolveSignIn({ error: { name: "AuthError", message: "Invalid credentials" } });
       await flushPromises();
+
       expect(toast.add).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           severity: "error",

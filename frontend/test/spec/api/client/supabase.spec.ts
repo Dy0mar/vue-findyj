@@ -22,6 +22,7 @@ describe("supabase", () => {
     vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-anon-key");
 
     const { supabase } = await import("src/api/client/supabase");
+
     expect(supabase).toBeDefined();
   });
 });

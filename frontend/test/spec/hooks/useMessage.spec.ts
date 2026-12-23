@@ -25,7 +25,9 @@ describe("useMessage", () => {
     { callbackName: "errorMessage", severity: "error" },
   ])("$callbackName show message with provided params", async ({ callbackName, severity }) => {
     const wrapper = mount(TestComponent);
+
     await wrapper.vm[callbackName]("Title", "Message");
+
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({
       severity,
       summary: "Title",

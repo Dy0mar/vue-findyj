@@ -44,18 +44,22 @@ describe("StopWordDescription", () => {
 
   it("should render the component", async () => {
     const wrapper = await render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
   it("should pass items to the component", async () => {
     const wrapper = await render();
+
     expect(wrapper.findComponent({ name: "StopWordDriver" }).props("items")).toStrictEqual(words);
   });
 
   it("should change model:visible", async () => {
     const wrapper = await render();
     const sidebar = wrapper.findComponent({ name: "StopWordDriver" });
+
     sidebar.vm.$emit("update:visible", true);
+
     expect(wrapper.vm.visible).toBe(true);
   });
 
@@ -63,16 +67,20 @@ describe("StopWordDescription", () => {
     const spy = vi.spyOn(query.client, "delete");
     const wrapper = await render();
     const sidebar = wrapper.findComponent({ name: "StopWordDriver" });
+
     sidebar.vm.$emit("remove", word);
     await flushPromises();
+
     expect(spy).toHaveBeenCalledExactlyOnceWith({ params: { id: word.id } });
   });
 
   it("should call successMessage", async () => {
     const wrapper = await render();
     const sidebar = wrapper.findComponent({ name: "StopWordDriver" });
+
     sidebar.vm.$emit("remove", word);
     await flushPromises();
+
     expect(successMessage).toHaveBeenCalledExactlyOnceWith("Removed", "Item has been removed");
   });
 });

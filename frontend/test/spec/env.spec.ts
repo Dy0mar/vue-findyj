@@ -18,6 +18,7 @@ describe("Environment Variables", () => {
 
   it("should have correct SUPABASE_URL format", () => {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+
     expect(supabaseUrl).toMatch(/^https?:\/\//);
   });
 });

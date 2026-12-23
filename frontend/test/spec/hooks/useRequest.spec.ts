@@ -18,6 +18,7 @@ describe("useRequest", () => {
     const { requestAsync } = useRequest(mockCallback);
 
     await requestAsync();
+
     expect(mockCallback).toHaveBeenCalledTimes(1);
   });
 
@@ -28,6 +29,7 @@ describe("useRequest", () => {
     const { loading, requestAsync } = useRequest(mockCallback);
 
     await requestAsync();
+
     expect(consoleErrorSpy).toHaveBeenCalledExactlyOnceWith(error);
     expect(loading.value).toBe(false);
     consoleErrorSpy.mockRestore();
@@ -39,6 +41,7 @@ describe("useRequest", () => {
     const { requestAsync } = useRequest(mockCallback, mockAfterCallback);
 
     await requestAsync();
+
     expect(mockAfterCallback).toHaveBeenCalledTimes(1);
   });
 });

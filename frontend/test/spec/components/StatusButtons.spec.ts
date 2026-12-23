@@ -17,14 +17,17 @@ describe("StatusButtons", () => {
 
   it("should mount successfully", async () => {
     const wrapper = await render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
   describe("onMounted", () => {
     it.each(["wrong", undefined])("should set default status when query status is %s", async (status) => {
       await router.setQuery({ status });
+
       render();
       await flushPromises();
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ status: VacancyStatus.NEW }),
       });
@@ -32,8 +35,10 @@ describe("StatusButtons", () => {
 
     it("should set query param status", async () => {
       await router.setQuery({ status: VacancyStatus.APPLIED });
+
       render();
       await flushPromises();
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ status: VacancyStatus.APPLIED }),
       });
@@ -46,7 +51,9 @@ describe("StatusButtons", () => {
 
       // @ts-expect-error var statuses is private
       const label = wrapper.vm.statuses.find(({ status }) => status === VacancyStatus.APPLIED).label;
+
       await getByAriaLabel(wrapper, label).trigger("click");
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ status: VacancyStatus.APPLIED }),
       });
@@ -60,6 +67,7 @@ describe("StatusButtons", () => {
       await flushPromises();
 
       await wrapper.findComponent({ name: "Select" }).vm.$emit("update:modelValue", VacancyStatus.APPLIED);
+
       expect(router.replace).toBeCalledTimes(2);
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ status: VacancyStatus.APPLIED }),

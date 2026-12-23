@@ -38,12 +38,15 @@ describe("AppHeader", () => {
 
   it("should mount successfully", async () => {
     const wrapper = await render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
   it("button labels should be hide when device is mobile", async () => {
     vi.stubGlobal("innerWidth", 500);
+
     const wrapper = await render();
+
     expect(queryByAriaLabel(wrapper, "settings").exists()).toBe(false);
     expect(queryByAriaLabel(wrapper, "Fetch new").exists()).toBe(false);
   });
@@ -51,6 +54,7 @@ describe("AppHeader", () => {
   describe("search", () => {
     it("should have empty initial search term", async () => {
       const wrapper = await render();
+
       const searchInput = wrapper.find<HTMLInputElement>('input[placeholder="Search"]');
       expect(searchInput.element.value).toBe("");
     });
@@ -59,8 +63,10 @@ describe("AppHeader", () => {
       vi.useFakeTimers();
       const wrapper = await render();
       const searchInput = wrapper.find<HTMLInputElement>('input[placeholder="Search"]');
+
       await searchInput.setValue("test search");
       await vi.runAllTimersAsync();
+
       expect(router.replace).toHaveBeenCalledWith(
         expect.objectContaining({
           query: expect.objectContaining({ search: "test search" }),
@@ -75,8 +81,10 @@ describe("AppHeader", () => {
       const searchInput = wrapper.find<HTMLInputElement>('input[placeholder="Search"]');
       await searchInput.setValue("test search");
       await vi.runAllTimersAsync();
+
       await searchInput.setValue("");
       await vi.runAllTimersAsync();
+
       expect(router.replace).toHaveBeenCalledWith(
         expect.objectContaining({
           query: expect.objectContaining({ search: undefined }),
@@ -89,7 +97,9 @@ describe("AppHeader", () => {
   it("should emit event when settings button is clicked", async () => {
     const wrapper = await render();
     const spy = vi.spyOn(bus, "emit");
+
     await getByAriaLabel(wrapper, "settings").trigger("click");
+
     expect(spy).toHaveBeenCalledWith(EventNames.OPEN_SETTINGS);
   });
 
@@ -105,6 +115,7 @@ describe("AppHeader", () => {
 
     it("should update router when categories are loaded", async () => {
       await render();
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({
           category: categories[0]!.name,
@@ -115,7 +126,9 @@ describe("AppHeader", () => {
 
     it("should set query status when categories loaded", async () => {
       await router.setQuery({ status: VacancyStatus.APPLIED });
+
       await render();
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ status: VacancyStatus.APPLIED }),
       });
@@ -123,8 +136,10 @@ describe("AppHeader", () => {
 
     it("should set default query status when categories loaded", async () => {
       mount(AppHeader);
+
       await router.setQuery({ status: undefined });
       await flushPromises();
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ status: VacancyStatus.NEW }),
       });
@@ -136,7 +151,9 @@ describe("AppHeader", () => {
       const resp = new AxiosResponseFactory({ data: { created: 1, removed: 0 } }).create();
       const mockRunParse = vi.spyOn(crawlerClient, "runParse").mockResolvedValueOnce(resp);
       const wrapper = await render();
+
       await getByAriaLabel(wrapper, "Fetch new").trigger("click");
+
       expect(mockRunParse).toHaveBeenCalledExactlyOnceWith({ data: { category: categories[0]!.name } });
     });
 
@@ -145,19 +162,21 @@ describe("AppHeader", () => {
       const mockRunParse = vi.spyOn(crawlerClient, "runParse").mockResolvedValueOnce(resp);
       const wrapper = await render();
       await router.setQuery({ category: undefined });
+
       await getByAriaLabel(wrapper, "Fetch new").trigger("click");
+
       expect(mockRunParse).toHaveBeenCalledExactlyOnceWith();
     });
 
     it("should call bus event", async () => {
       const resp = new AxiosResponseFactory({ data: { created: 2, removed: 5 } }).create();
-
       vi.spyOn(crawlerClient, "runParse").mockResolvedValueOnce(resp);
       const spy = vi.spyOn(bus, "emit");
-
       const wrapper = await render();
+
       await getByAriaLabel(wrapper, "Fetch new").trigger("click");
       await flushPromises();
+
       expect(spy).toHaveBeenCalledExactlyOnceWith(EventNames.REFETCH_VACANCIES, "Created: 2, Removed: 5");
     });
 
@@ -165,10 +184,11 @@ describe("AppHeader", () => {
       vi.spyOn(crawlerClient, "runParse").mockRejectedValueOnce(new Error("request failed"));
       vi.spyOn(console, "error").mockImplementation(() => {});
       const spy = vi.spyOn(bus, "emit");
-
       const wrapper = await render();
+
       await getByAriaLabel(wrapper, "Fetch new").trigger("click");
       await flushPromises();
+
       expect(spy).not.toHaveBeenCalled();
     });
   });

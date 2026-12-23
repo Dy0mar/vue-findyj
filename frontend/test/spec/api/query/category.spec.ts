@@ -19,6 +19,7 @@ describe("categoryQuery", () => {
 
   it("correct response data", async () => {
     const result = await callQueryFn(categoryQuery.categoryList());
+
     expect(result).toStrictEqual(data);
   });
 });

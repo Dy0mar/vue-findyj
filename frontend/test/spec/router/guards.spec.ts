@@ -35,9 +35,11 @@ describe("before guards", () => {
   it("should redirect to auth if not authenticated", async () => {
     getSessionMock.mockResolvedValue(error);
     to.path = "/";
+
     for (const guard of before) {
       await guard(to, from, next);
     }
+
     expect(next).toHaveBeenCalledTimes(2);
     expect(next).toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
     expect(next).not.toHaveBeenCalledWith({ name: Names.HOME.INDEX });
@@ -46,9 +48,11 @@ describe("before guards", () => {
   it("should redirect to home from auth if authenticated", async () => {
     getSessionMock.mockResolvedValue(session);
     to.path = "/auth";
+
     for (const guard of before) {
       await guard(to, from, next);
     }
+
     expect(next).toHaveBeenCalledTimes(2);
     expect(next).not.toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
     expect(next).toHaveBeenCalledWith({ name: Names.HOME.INDEX });
@@ -57,9 +61,11 @@ describe("before guards", () => {
   it("should not redirect to home from auth if not authenticated", async () => {
     getSessionMock.mockResolvedValue(error);
     to.path = "/auth";
+
     for (const guard of before) {
       await guard(to, from, next);
     }
+
     expect(next).toHaveBeenCalledTimes(2);
     expect(next).not.toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
     expect(next).not.toHaveBeenCalledWith({ name: Names.HOME.INDEX });
@@ -68,9 +74,11 @@ describe("before guards", () => {
   it("should not redirect to home any path if authenticated", async () => {
     getSessionMock.mockResolvedValue(session);
     to.path = "/any";
+
     for (const guard of before) {
       await guard(to, from, next);
     }
+
     expect(next).toHaveBeenCalledTimes(2);
     expect(next).not.toHaveBeenCalledWith({ name: Names.AUTH.INDEX });
     expect(next).not.toHaveBeenCalledWith({ name: Names.HOME.INDEX });

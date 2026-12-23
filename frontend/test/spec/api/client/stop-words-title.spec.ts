@@ -28,21 +28,25 @@ describe("stopWordsTitleClient", () => {
 
   it("should return the data", async () => {
     const response = await client.list();
+
     expect(response.data).toStrictEqual(stopWords);
   });
 
   it("correct add title stop word", async () => {
     const response = await client.create({ data: { word: "stop" } });
+
     expect(response.status).toBe(201);
   });
 
   it("correct apply stop word", async () => {
     const response = await client.apply();
+
     expect(response.status).toBe(200);
   });
 
   it("correct remove stop word", async () => {
     const response = await client.delete({ params: { id: 0 } });
+
     expect(response.status).toBe(204);
   });
 });

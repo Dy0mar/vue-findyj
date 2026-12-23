@@ -7,11 +7,13 @@ describe("App", () => {
 
   it("should render the component", () => {
     const wrapper = render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
   it.each(["Toast", "RouterView"])("should has %s component", (name) => {
     const wrapper = render();
+
     expect(wrapper.findComponent({ name }).exists()).toBe(true);
   });
 });

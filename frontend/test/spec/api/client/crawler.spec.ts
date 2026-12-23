@@ -21,11 +21,13 @@ describe("crawlerClient", () => {
 
   it("correct response data", async () => {
     const response = await crawlerClient.runParse();
+
     expect(response.data).toStrictEqual(data);
   });
 
   it("correct request data", async () => {
     await crawlerClient.runParse({ data: { category: "Python" } });
+
     expect(url?.searchParams.get("category")).toBe("Python");
   });
 });

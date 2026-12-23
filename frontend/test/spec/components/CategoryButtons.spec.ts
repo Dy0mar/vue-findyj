@@ -17,29 +17,35 @@ describe("CategoryButtons", () => {
 
   it("should mount successfully", async () => {
     const wrapper = render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
   it("should init from query param category", async () => {
     await router.setQuery({ category: "bar" });
     const wrapper = render({ props: { categories: [] } });
+
     await wrapper.setProps({ categories });
+
     expect(wrapper.findComponent({ name: "Select" }).props("modelValue")).toBe("bar");
   });
 
   it("should keep the selection when categories become empty", async () => {
     const wrapper = render();
+
     await wrapper.setProps({ categories: [] });
     await flushPromises();
+
     expect(wrapper.findComponent({ name: "Select" }).props("modelValue")).toBeUndefined();
   });
 
   describe("Button", () => {
     it("should change query category on button click", async () => {
       const wrapper = render();
-
       const category = categories[0]!;
+
       await getByAriaLabel(wrapper, category).trigger("click");
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ category }),
       });
@@ -52,6 +58,7 @@ describe("CategoryButtons", () => {
 
       await wrapper.findComponent({ name: "Select" }).vm.$emit("update:modelValue", categories[0]);
       await flushPromises();
+
       expect(router.replace).toHaveBeenCalledWith({
         query: expect.objectContaining({ category: "foo" }),
       });

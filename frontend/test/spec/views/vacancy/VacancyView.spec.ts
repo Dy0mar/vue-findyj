@@ -10,30 +10,37 @@ describe("VacancyView", () => {
 
   it("should render the component", () => {
     const wrapper = render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
   it("the list should be hidden when category is not provided", () => {
     const wrapper = render();
+
     expect(wrapper.findComponent({ name: "VacancyList" }).exists()).toBe(false);
   });
 
   it("iframe should be hidden", () => {
     const wrapper = render();
+
     expect(wrapper.find("iframe").exists()).toBe(false);
   });
 
   it("has the list when category is provided", async () => {
     const router = getRouter();
     await router.setQuery({ category: "Python" });
+
     const wrapper = render();
+
     expect(wrapper.findComponent({ name: "VacancyList" }).exists()).toBe(true);
   });
 
   it.each(["foo", ["foo", "bar"]])("should pass correct search prop", async (search) => {
     const router = getRouter();
     await router.setQuery({ category: "Python", search });
+
     const wrapper = render();
+
     expect(wrapper.findComponent({ name: "VacancyList" }).props("search")).toBe("foo");
   });
 
@@ -41,10 +48,12 @@ describe("VacancyView", () => {
     const router = getRouter();
     await router.setQuery({ category: "Python" });
     const wrapper = render();
+
     wrapper
       .findComponent({ name: "VacancyList" })
       .vm.$emit("selected", { v_id: 1, link: "https://foo.bar", title: "Test Job", badges: [] });
     await wrapper.vm.$nextTick();
+
     // @ts-expect-error private property
     expect(wrapper.vm.selected?.title).toBe("Test Job");
   });
@@ -53,8 +62,10 @@ describe("VacancyView", () => {
     const router = getRouter();
     await router.setQuery({ category: "Python" });
     const wrapper = render();
+
     wrapper.findComponent({ name: "VacancyList" }).vm.$emit("selected", undefined);
     await wrapper.vm.$nextTick();
+
     // @ts-expect-error private property
     expect(wrapper.vm.selected).toBeUndefined();
   });
@@ -63,6 +74,7 @@ describe("VacancyView", () => {
     const router = getRouter();
     await router.setQuery({ category: "Python" });
     const wrapper = render();
+
     wrapper.findComponent({ name: "VacancyList" }).vm.$emit("selected", {
       v_id: 1,
       link: "https://foo.bar",
@@ -70,6 +82,7 @@ describe("VacancyView", () => {
       full_description: "Requires English B2 level",
     });
     await wrapper.vm.$nextTick();
+
     // @ts-expect-error private property
     const html = wrapper.vm.highlightedDesc;
     expect(html).toContain('<span class="bg-red-200 text-red-900 font-semibold px-0.5 rounded">English</span>');
@@ -80,10 +93,12 @@ describe("VacancyView", () => {
     const router = getRouter();
     await router.setQuery({ category: "Python" });
     const wrapper = render();
+
     wrapper
       .findComponent({ name: "VacancyList" })
       .vm.$emit("selected", { v_id: 1, link: "https://foo.bar", title: "Test Job" });
     await wrapper.vm.$nextTick();
+
     // @ts-expect-error private property
     expect(wrapper.vm.highlightedDesc).toBe("");
   });
@@ -93,32 +108,40 @@ describe("VacancyView", () => {
     await router.setQuery({ category: "Python", status: VacancyStatus.APPLIED });
 
     const wrapper = render();
+
     expect(wrapper.findComponent({ name: "VacancyList" }).props("status")).toBe(VacancyStatus.APPLIED);
   });
 
   it("should pass default status to the list component when status is wrong", async () => {
     const router = getRouter();
     await router.setQuery({ category: "Python", status: "foo" });
+
     const wrapper = render();
+
     expect(wrapper.findComponent({ name: "VacancyList" }).props("status")).toBe(VacancyStatus.NEW);
   });
 
   describe("sidebar", () => {
     it("sidebar should be hidden", () => {
       const wrapper = render();
+
       expect(wrapper.findComponent({ name: "Drawer" }).exists()).toBe(false);
     });
 
     it("sidebar should be visible", () => {
       vi.stubGlobal("innerWidth", 500);
+
       const wrapper = render();
+
       expect(wrapper.findComponent({ name: "Drawer" }).exists()).toBe(true);
     });
 
     it("sidebar should change local visible", async () => {
       vi.stubGlobal("innerWidth", 500);
       const wrapper = render();
+
       await wrapper.findComponent({ name: "Drawer" }).vm.$emit("update:visible", true);
+
       // @ts-expect-error private property
       expect(wrapper.vm.visible).toBe(true);
     });

@@ -18,6 +18,7 @@ describe("categoryClient", () => {
 
   it("correct response data", async () => {
     const response = await categoryClient.categoryList();
+
     expect(response.data).toStrictEqual(data);
   });
 });

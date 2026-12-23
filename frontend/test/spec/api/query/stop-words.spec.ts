@@ -44,6 +44,7 @@ describe("stopWordsQuery", () => {
 
   it.each(cases)("$name list should return the data", async ({ query }) => {
     const data = await callQueryFn(query.list(ref(false)));
+
     expect(data).toStrictEqual(stopWords);
   });
 
@@ -53,11 +54,13 @@ describe("stopWordsQuery", () => {
 
   it.each(cases)("$name list enabled should be disabled", async ({ query }) => {
     const q = query.list(ref(false));
+
     expect(unref(q.enabled)).toBe(false);
   });
 
   it.each(cases)("$name list enabled should be enabled", async ({ query }) => {
     const q = query.list(ref(true));
+
     expect(unref(q.enabled)).toBe(true);
   });
 
@@ -67,18 +70,23 @@ describe("stopWordsQuery", () => {
 
   it.each(cases)("$name add onSuccess should call invalidateQueries", async ({ query }) => {
     const spy = vi.spyOn(queryClient, "invalidateQueries");
+
     await query.create().onSuccess();
+
     expect(spy).toHaveBeenCalledExactlyOnceWith({ queryKey: query.list(ref(true)).queryKey });
   });
 
   it.each(cases)("$name remove should return empty data", async ({ query }) => {
     const data = await query.delete().mutationFn(0);
+
     expect(data).toBe("");
   });
 
   it.each(cases)("$name remove should call invalidateQueries", async ({ query }) => {
     const spy = vi.spyOn(queryClient, "invalidateQueries");
+
     await query.delete().onSuccess();
+
     expect(spy).toHaveBeenCalledExactlyOnceWith({ queryKey: query.list(ref(true)).queryKey });
   });
 });

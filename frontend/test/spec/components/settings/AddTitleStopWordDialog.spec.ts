@@ -37,6 +37,7 @@ describe("AddTitleStopWordDialog", () => {
 
   it("should render the component", () => {
     const wrapper = render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
@@ -52,6 +53,7 @@ describe("AddTitleStopWordDialog", () => {
     it("should call 'create' api function", async () => {
       const spy = vi.spyOn(client, "create").mockResolvedValueOnce(response);
       const wrapper = render();
+
       await dialogEmit(wrapper, "save", "foo");
 
       expect(spy).toHaveBeenCalledExactlyOnceWith({ data: { word: "foo" } });
@@ -60,27 +62,35 @@ describe("AddTitleStopWordDialog", () => {
     it("should not call 'apply' api function", async () => {
       const spy = vi.spyOn(client, "apply").mockResolvedValueOnce(response);
       const wrapper = render();
+
       await dialogEmit(wrapper, "save", "foo");
+
       expect(spy).not.toHaveBeenCalled();
     });
 
     it("should not call bus event", async () => {
       const spy = vi.spyOn(bus, "emit");
       const wrapper = render({ visible: true });
+
       await dialogEmit(wrapper, "save", "foo");
+
       expect(spy).not.toHaveBeenCalled();
     });
 
     it("should call successMessage", async () => {
       const wrapper = render({ visible: true });
+
       await dialogEmit(wrapper, "save", "foo");
+
       expect(successMessage).toHaveBeenCalledExactlyOnceWith("Title stop word", "Title stop word added successfully");
     });
 
     it("should not call 'create' api function for an empty word", async () => {
       const spy = vi.spyOn(client, "create");
       const wrapper = render();
+
       await dialogEmit(wrapper, "save", "");
+
       expect(spy).not.toHaveBeenCalledWith({ data: { word: "" } });
     });
   });
@@ -89,14 +99,18 @@ describe("AddTitleStopWordDialog", () => {
     it("should call 'apply' api function", async () => {
       const spy = vi.spyOn(client, "apply").mockResolvedValueOnce(response);
       const wrapper = render();
+
       await dialogEmit(wrapper, "apply", "foo", true);
+
       expect(spy).toHaveBeenCalledOnce();
     });
 
     it("should call bus event", async () => {
       const spy = vi.spyOn(bus, "emit");
       const wrapper = render({ visible: true });
+
       await dialogEmit(wrapper, "apply", "foo", true);
+
       expect(spy).toHaveBeenCalledExactlyOnceWith(EventNames.REFETCH_VACANCIES);
     });
   });

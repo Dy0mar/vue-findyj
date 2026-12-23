@@ -44,6 +44,7 @@ describe("SettingsDrawer", () => {
 
   it("should render the component", async () => {
     const wrapper = await render();
+
     expect(wrapper.exists()).toBe(true);
   });
 
@@ -73,7 +74,9 @@ describe("SettingsDrawer", () => {
     { name: "AddDescriptionStopWordDialog", label: description.add },
   ])("should open $name", async ({ name, label }) => {
     const wrapper = await render();
+
     await getByAriaLabel(wrapper, label).trigger("click");
+
     const dialog = wrapper.findComponent({ name });
     expect(dialog.exists()).toBe(true);
     expect(dialog.props()).toHaveProperty("visible", true);
@@ -86,23 +89,29 @@ describe("SettingsDrawer", () => {
   ] as const)("should call bus event after called $methodName", async ({ label }) => {
     const spy = vi.spyOn(bus, "emit");
     const wrapper = await render();
+
     await getByAriaLabel(wrapper, label).trigger("click");
+
     expect(spy).toHaveBeenCalledExactlyOnceWith(EventNames.REFETCH_VACANCIES);
   });
 
   it("should call applyTitleStopWord", async () => {
     const spy = vi.spyOn(stopWordsTitleClient, "apply").mockResolvedValueOnce(response);
     const wrapper = await render();
+
     await getByAriaLabel(wrapper, title.apply).trigger("click");
     await flushPromises();
+
     expect(spy).toHaveBeenCalledOnce();
   });
 
   it("should call applyDescriptionStopWord", async () => {
     const spy = vi.spyOn(stopWordsDescriptionClient, "apply").mockResolvedValueOnce(response);
     const wrapper = await render();
+
     await getByAriaLabel(wrapper, description.apply).trigger("click");
     await flushPromises();
+
     expect(spy).toHaveBeenCalledOnce();
   });
 
@@ -111,8 +120,10 @@ describe("SettingsDrawer", () => {
     const wrapper = await render();
     const router = getRouter();
     await router.setQuery({ category: "foo" });
+
     await getByAriaLabel(wrapper, description.apply).trigger("click");
     await flushPromises();
+
     expect(spy).toHaveBeenCalledExactlyOnceWith({ data: { category: "foo" } });
   });
 
@@ -121,7 +132,9 @@ describe("SettingsDrawer", () => {
     { label: "Show description stop words", name: "StopWordDescription" },
   ])("should open $name sidebar", async ({ name, label }) => {
     const wrapper = await render();
+
     await getByAriaLabel(wrapper, label).trigger("click");
+
     expect(wrapper.findComponent({ name }).props("visible")).toBe(true);
   });
 
@@ -130,7 +143,9 @@ describe("SettingsDrawer", () => {
     { prop: "isShowDescriptionList", name: "StopWordDescription" },
   ])("can change local $prop property", async ({ name, prop }) => {
     const wrapper = await render();
+
     wrapper.findComponent({ name }).vm.$emit("update:visible", true);
+
     // @ts-expect-error the property is private
     expect(wrapper.vm[prop]).toBe(true);
   });

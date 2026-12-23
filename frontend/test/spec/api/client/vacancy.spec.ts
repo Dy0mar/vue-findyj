@@ -27,11 +27,13 @@ describe("vacancyClient", () => {
 
   it("correct response list data", async () => {
     const response = await vacancyClient.vacanciesList(queryParams);
+
     expect(response.data).toStrictEqual(vacancies);
   });
 
   it("correct response patch vacancy data", async () => {
     const response = await vacancyClient.patchVacancy({ params: { v_id }, data: { status: VacancyStatus.BANNED } });
+
     expect(response.data).toStrictEqual({ status: VacancyStatus.BANNED });
   });
 });
