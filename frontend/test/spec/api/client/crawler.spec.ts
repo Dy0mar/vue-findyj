@@ -1,33 +1,32 @@
-import { http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
-
-import { HttpResponse, server } from "test/utils/server";
+import { describe, expect, it } from "vitest";
 import { crawlerClient } from "src/api/client/crawler";
-import { ParsedResultFactory } from "test/utils/factories/crawler";
+import { serveEndpoint } from "test/utils/endpoint";
 
 describe("crawlerClient", () => {
-  const data = new ParsedResultFactory().create();
+  it("should GET run-parse without parameters and return the counts", async () => {
+    const onRequest = serveEndpoint("get", "/v1/api/crawler/run-parse", { created: 3, removed: 1 });
 
-  let url: undefined | URL;
-
-  beforeEach(() => {
-    server.use(
-      http.get(crawlerClient.path.runParse(), ({ request }) => {
-        url = new URL(request.url);
-        return HttpResponse.json(data);
-      }),
-    );
-  });
-
-  it("correct response data", async () => {
     const response = await crawlerClient.runParse();
 
-    expect(response.data).toStrictEqual(data);
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "GET",
+      path: "/v1/api/crawler/run-parse",
+      query: {},
+      body: undefined,
+    });
+    expect(response.data).toEqual({ created: 3, removed: 1 });
   });
 
-  it("correct request data", async () => {
+  it("should send the category as the only query parameter of run-parse", async () => {
+    const onRequest = serveEndpoint("get", "/v1/api/crawler/run-parse", { created: 3, removed: 1 });
+
     await crawlerClient.runParse({ data: { category: "Python" } });
 
-    expect(url?.searchParams.get("category")).toBe("Python");
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "GET",
+      path: "/v1/api/crawler/run-parse",
+      query: { category: "Python" },
+      body: undefined,
+    });
   });
 });

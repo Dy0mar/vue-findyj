@@ -1,52 +1,62 @@
-import { http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
-
-import { HttpResponse, server } from "test/utils/server";
+import { describe, expect, it } from "vitest";
 import { stopWordsTitleClient } from "src/api/client/stop-words-title";
-import { StopWordFactory } from "test/utils/factories/vacancy";
+import { serveEndpoint } from "test/utils/endpoint";
 
 describe("stopWordsTitleClient", () => {
-  const client = stopWordsTitleClient;
-  const stopWords = new StopWordFactory().batch(1);
+  it("should GET the words without parameters and return them", async () => {
+    const words = [{ id: 1, word: "junior" }];
+    const onRequest = serveEndpoint("get", "/v1/api/stop-words/title", words);
 
-  beforeEach(() => {
-    server.use(
-      http.get(client.path.list(), () => {
-        return HttpResponse.json(stopWords);
-      }),
-      http.post(client.path.list(), () => {
-        return HttpResponse.json(undefined, { status: 201 });
-      }),
-      http.delete(client.path.detail({ id: 0 }), () => {
-        return HttpResponse.json(undefined, { status: 204 });
-      }),
-      http.get(client.path.apply(), () => {
-        return HttpResponse.json(undefined);
-      }),
-    );
+    const response = await stopWordsTitleClient.list();
+
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "GET",
+      path: "/v1/api/stop-words/title",
+      query: {},
+      body: undefined,
+    });
+    expect(response.data).toEqual(words);
   });
 
-  it("should return the data", async () => {
-    const response = await client.list();
+  it("should POST the new word as the JSON body and return the answer", async () => {
+    const onRequest = serveEndpoint("post", "/v1/api/stop-words/title", { id: 3, word: "junior" });
 
-    expect(response.data).toStrictEqual(stopWords);
+    const response = await stopWordsTitleClient.create({ data: { word: "junior" } });
+
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "POST",
+      path: "/v1/api/stop-words/title",
+      query: {},
+      body: { word: "junior" },
+    });
+    expect(response.data).toEqual({ id: 3, word: "junior" });
   });
 
-  it("correct add title stop word", async () => {
-    const response = await client.create({ data: { word: "stop" } });
+  it("should DELETE the URL of the word and return the answer", async () => {
+    const onRequest = serveEndpoint("delete", "/v1/api/stop-words/title/7", { deleted: 7 });
 
-    expect(response.status).toBe(201);
+    const response = await stopWordsTitleClient.delete({ params: { id: 7 } });
+
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "DELETE",
+      path: "/v1/api/stop-words/title/7",
+      query: {},
+      body: undefined,
+    });
+    expect(response.data).toEqual({ deleted: 7 });
   });
 
-  it("correct apply stop word", async () => {
-    const response = await client.apply();
+  it("should GET apply without parameters and return the answer", async () => {
+    const onRequest = serveEndpoint("get", "/v1/api/stop-words/title/apply", { banned: 2 });
 
-    expect(response.status).toBe(200);
-  });
+    const response = await stopWordsTitleClient.apply();
 
-  it("correct remove stop word", async () => {
-    const response = await client.delete({ params: { id: 0 } });
-
-    expect(response.status).toBe(204);
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "GET",
+      path: "/v1/api/stop-words/title/apply",
+      query: {},
+      body: undefined,
+    });
+    expect(response.data).toEqual({ banned: 2 });
   });
 });
