@@ -1,35 +1,109 @@
-import { flushPromises } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { http } from "msw";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import { HttpResponse, server } from "test/utils/server";
 import { sMounter } from "test/utils/options";
+import {
+  getButtonByText,
+  getByAriaLabel,
+  getParagraphByText,
+  getDialogBackdrop,
+  queryAllHeadingTexts,
+  queryByRole,
+} from "test/utils/selector";
+import { categoryClient } from "src/api/client/category";
 import { bus, EventNames } from "src/bus";
 import AppLayout from "src/layout/AppLayout.vue";
 
+enableAutoUnmount(afterEach);
+
 describe("AppLayout", () => {
-  const render = sMounter(AppLayout, { shallow: true });
+  const RouterView = defineComponent({ render: () => h("p", "Routed page") });
+  const render = sMounter(AppLayout, { global: { stubs: { RouterView } } });
 
-  it("should mount successfully", () => {
+  async function renderOpened() {
     const wrapper = render();
+    await flushPromises();
+    bus.emit(EventNames.OPEN_SETTINGS);
+    await flushPromises();
+    return wrapper;
+  }
 
-    expect(wrapper.exists()).toBe(true);
+  beforeEach(() => {
+    server.use(http.get(categoryClient.path.list(), () => HttpResponse.json([])));
   });
 
-  it("settings should change local visible", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    bus.all.clear();
+  });
+
+  it("should show the header, the routed page and the footer", async () => {
     const wrapper = render();
     await flushPromises();
 
-    wrapper.findComponent({ name: "SettingsDrawer" }).vm.$emit("update:visible", true);
-
-    // @ts-expect-error private property
-    expect(wrapper.vm.visible).toBe(true);
+    expect(queryAllHeadingTexts(wrapper, 1)).toStrictEqual(["Job tracker"]);
+    expect(getParagraphByText(wrapper, "Routed page").text()).toBe("Routed page");
+    expect(wrapper.text()).toContain("Find Your Job");
   });
 
-  it("bus event should close the settings", async () => {
+  it("should keep the settings hidden at first", async () => {
+    const wrapper = render();
+    await flushPromises();
+
+    expect(queryByRole(wrapper, "dialog").exists()).toBe(false);
+  });
+
+  it("should open the settings on the open settings event", async () => {
     const wrapper = render();
     await flushPromises();
 
     bus.emit(EventNames.OPEN_SETTINGS);
-    await wrapper.vm.$nextTick();
+    await flushPromises();
 
-    expect(wrapper.findComponent({ name: "SettingsDrawer" }).props("visible")).toBe(true);
+    expect(queryByRole(wrapper, "dialog").text()).toContain("Title stop words");
+  });
+
+  it("should open the settings from the header button", async () => {
+    const wrapper = render();
+    await flushPromises();
+
+    await getButtonByText(wrapper, "settings").trigger("click");
+    await flushPromises();
+
+    expect(queryByRole(wrapper, "dialog").text()).toContain("Title stop words");
+  });
+
+  it("should close the settings with the close button", async () => {
+    const wrapper = await renderOpened();
+    vi.useFakeTimers();
+
+    await getByAriaLabel(wrapper, "Close").trigger("click");
+    await vi.runAllTimersAsync();
+
+    expect(queryByRole(wrapper, "dialog").exists()).toBe(false);
+  });
+
+  it("should close the settings when the backdrop is pressed", async () => {
+    const wrapper = await renderOpened();
+    vi.useFakeTimers();
+
+    await getDialogBackdrop(wrapper).trigger("mousedown");
+    await vi.runAllTimersAsync();
+
+    expect(queryByRole(wrapper, "dialog").exists()).toBe(false);
+  });
+
+  it("should open the settings again after they are closed", async () => {
+    const wrapper = await renderOpened();
+    vi.useFakeTimers();
+    await getByAriaLabel(wrapper, "Close").trigger("click");
+    await vi.runAllTimersAsync();
+
+    bus.emit(EventNames.OPEN_SETTINGS);
+    await flushPromises();
+
+    expect(queryByRole(wrapper, "dialog").text()).toContain("Title stop words");
   });
 });

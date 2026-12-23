@@ -192,3 +192,19 @@ export function getOptionByText(wrapper: WrapperSelector, text: string) {
   }
   return options[0]!;
 }
+
+/**
+ * Finds the form field with the given placeholder.
+ * Throws when no field is found.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param value - The exact placeholder of the field.
+ * @returns The DOMWrapper of the found field.
+ */
+export function getByPlaceholder(wrapper: WrapperSelector, value: string) {
+  const element = wrapper.find(`[placeholder='${value}']`);
+  if (!element.exists()) {
+    throw new Error(`Unable to find an element with placeholder "${value}"`);
+  }
+  return element;
+}
