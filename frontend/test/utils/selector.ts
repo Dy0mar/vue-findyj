@@ -156,3 +156,39 @@ export function queryAllMarkedTexts(wrapper: WrapperSelector) {
 export function getDialogBackdrop(wrapper: WrapperSelector) {
   return new DOMWrapper(getByRole(wrapper, "dialog").element.parentElement!);
 }
+
+/**
+ * Finds the texts of all `<button>` elements, trimmed.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The texts in document order; empty when there are no buttons.
+ */
+export function queryAllButtonTexts(wrapper: WrapperSelector) {
+  return wrapper.findAll("button").map((button) => button.text().trim());
+}
+
+/**
+ * Finds the texts of all elements with the `option` role, trimmed.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The texts in document order; empty when no list is open.
+ */
+export function queryAllOptionTexts(wrapper: WrapperSelector) {
+  return wrapper.findAll("[role='option']").map((option) => option.text().trim());
+}
+
+/**
+ * Finds a single element with the `option` role whose visible text, trimmed, equals the given text.
+ * Throws when no option or more than one option matches.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param text - The exact visible text of the option.
+ * @returns The DOMWrapper of the found option.
+ */
+export function getOptionByText(wrapper: WrapperSelector, text: string) {
+  const options = wrapper.findAll("[role='option']").filter((option) => option.text().trim() === text);
+  if (options.length !== 1) {
+    throw new Error(`Expected one option with text "${text}", found ${options.length}`);
+  }
+  return options[0]!;
+}

@@ -1,77 +1,123 @@
-import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createRouterMock, injectRouterMock } from "vue-router-mock";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it } from "vitest";
+import { getRouter } from "vue-router-mock";
 import { sMounter } from "test/utils/options";
-import { getByAriaLabel } from "test/utils/selector";
-import { VacancyStatus } from "src/constants";
+import {
+  getButtonByText,
+  getByRole,
+  getOptionByText,
+  queryAllButtonTexts,
+  queryAllOptionTexts,
+} from "test/utils/selector";
 import StatusButtons from "src/components/StatusButtons.vue";
 
+enableAutoUnmount(afterEach);
+
 describe("StatusButtons", () => {
-  const router = createRouterMock();
   const render = sMounter(StatusButtons);
 
-  beforeEach(() => {
-    router.reset();
-    injectRouterMock(router);
+  it("should show a button for every status", async () => {
+    const wrapper = render();
+    await flushPromises();
+
+    expect(queryAllButtonTexts(wrapper)).toStrictEqual(["New", "Interesting", "Later", "Applied"]);
   });
 
-  it("should mount successfully", async () => {
-    const wrapper = await render();
+  it("should offer every status in the select", async () => {
+    const wrapper = render();
+    await flushPromises();
 
-    expect(wrapper.exists()).toBe(true);
+    await getByRole(wrapper, "combobox").trigger("click");
+
+    expect(queryAllOptionTexts(wrapper)).toStrictEqual(["New", "Interesting", "Later", "Applied"]);
   });
 
-  describe("onMounted", () => {
-    it.each(["wrong", undefined])("should set default status when query status is %s", async (status) => {
-      await router.setQuery({ status });
+  it.each([
+    { status: "new", label: "New" },
+    { status: "interesting", label: "Interesting" },
+    { status: "not_interesting", label: "Later" },
+    { status: "applied", label: "Applied" },
+  ])("should show $label and keep the URL when it has the status $status", async ({ status, label }) => {
+    await getRouter().setQuery({ status, search: "django" });
 
-      render();
-      await flushPromises();
+    const wrapper = render();
+    await flushPromises();
 
-      expect(router.replace).toHaveBeenCalledWith({
-        query: expect.objectContaining({ status: VacancyStatus.NEW }),
-      });
-    });
-
-    it("should set query param status", async () => {
-      await router.setQuery({ status: VacancyStatus.APPLIED });
-
-      render();
-      await flushPromises();
-
-      expect(router.replace).toHaveBeenCalledWith({
-        query: expect.objectContaining({ status: VacancyStatus.APPLIED }),
-      });
-    });
+    expect(getByRole(wrapper, "combobox").text()).toBe(label);
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ status, search: "django" });
   });
 
-  describe("Button", () => {
-    it("should change query status on button click", async () => {
-      const wrapper = render();
+  it.each([
+    { name: "an unknown status", status: "wrong" },
+    { name: "a status that is not offered", status: "banned" },
+    { name: "no status", status: undefined },
+    { name: "repeated statuses", status: ["applied", "interesting"] },
+  ])("should fall back to New when the URL has $name", async ({ status }) => {
+    await getRouter().setQuery({ status, search: "django" });
 
-      // @ts-expect-error var statuses is private
-      const label = wrapper.vm.statuses.find(({ status }) => status === VacancyStatus.APPLIED).label;
+    const wrapper = render();
+    await flushPromises();
 
-      await getByAriaLabel(wrapper, label).trigger("click");
-
-      expect(router.replace).toHaveBeenCalledWith({
-        query: expect.objectContaining({ status: VacancyStatus.APPLIED }),
-      });
-    });
+    expect(getByRole(wrapper, "combobox").text()).toBe("New");
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ status: "new", search: "django" });
   });
 
-  describe("Select", () => {
-    it("should change query status on select", async () => {
-      await router.setQuery({ status: VacancyStatus.NEW });
-      const wrapper = render();
-      await flushPromises();
+  it.each([
+    { from: "applied", label: "New", status: "new" },
+    { from: "new", label: "Interesting", status: "interesting" },
+    { from: "new", label: "Later", status: "not_interesting" },
+    { from: "new", label: "Applied", status: "applied" },
+  ])("should switch to $status when the $label button is clicked", async ({ from, label, status }) => {
+    await getRouter().setQuery({ status: from, search: "django" });
+    const wrapper = render();
+    await flushPromises();
 
-      await wrapper.findComponent({ name: "Select" }).vm.$emit("update:modelValue", VacancyStatus.APPLIED);
+    await getButtonByText(wrapper, label).trigger("click");
+    await flushPromises();
 
-      expect(router.replace).toBeCalledTimes(2);
-      expect(router.replace).toHaveBeenCalledWith({
-        query: expect.objectContaining({ status: VacancyStatus.APPLIED }),
-      });
-    });
+    expect(getByRole(wrapper, "combobox").text()).toBe(label);
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ status, search: "django" });
+  });
+
+  it.each([
+    { from: "applied", label: "New", status: "new" },
+    { from: "new", label: "Interesting", status: "interesting" },
+    { from: "new", label: "Later", status: "not_interesting" },
+    { from: "new", label: "Applied", status: "applied" },
+  ])("should switch to $status when $label is chosen in the select", async ({ from, label, status }) => {
+    await getRouter().setQuery({ status: from, search: "django" });
+    const wrapper = render();
+    await flushPromises();
+    await getByRole(wrapper, "combobox").trigger("click");
+
+    await getOptionByText(wrapper, label).trigger("mousedown");
+    await flushPromises();
+
+    expect(getByRole(wrapper, "combobox").text()).toBe(label);
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ status, search: "django" });
+  });
+
+  it("should keep query parameters added after mount when a status is clicked", async () => {
+    await getRouter().setQuery({ status: "new" });
+    const wrapper = render();
+    await flushPromises();
+    await getRouter().setQuery({ status: "new", search: "vue" });
+
+    await getButtonByText(wrapper, "Applied").trigger("click");
+    await flushPromises();
+
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ status: "applied", search: "vue" });
+  });
+
+  it("should replace the history entry when a status is clicked", async () => {
+    await getRouter().setQuery({ status: "new" });
+    const wrapper = render();
+    await flushPromises();
+
+    await getButtonByText(wrapper, "Applied").trigger("click");
+    await flushPromises();
+
+    expect(getRouter().replace).toHaveBeenLastCalledWith({ query: { status: "applied" } });
+    expect(getRouter().push).not.toHaveBeenCalled();
   });
 });
