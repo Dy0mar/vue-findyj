@@ -1,141 +1,147 @@
-import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import Toast from "primevue/toast";
+import { sMounter } from "test/utils/options";
+import { getButtonByText, getByLabel, getByRole, queryByRole } from "test/utils/selector";
 import LoginView from "src/views/auth/LoginView.vue";
 
-const toast = {
-  add: vi.fn(),
-};
+const signIn = vi.hoisted(() => vi.fn());
 
-vi.mock("primevue/usetoast", () => ({
-  useToast: vi.fn(() => toast),
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({ auth: { signInWithPassword: signIn } }),
 }));
 
-let resolveSignIn: (evt: { error: null | { name: string; message: string } }) => void;
-
-vi.mock("@supabase/supabase-js", () => {
-  const signInWithPasswordMock = vi.fn(() => {
-    return new Promise((resolve) => {
-      resolveSignIn = resolve;
-    });
-  });
-
-  const mockClient = {
-    auth: {
-      signInWithPassword: signInWithPasswordMock,
-    },
-  };
-  return { createClient: vi.fn(() => mockClient) };
-});
+enableAutoUnmount(afterEach);
 
 describe("LoginView", () => {
-  describe("state", () => {
-    it("renders the login button correctly on initial load", () => {
-      const wrapper = mount(LoginView);
+  const Page = defineComponent({ render: () => [h(LoginView), h(Toast)] });
+  const render = sMounter(Page, { attachTo: document.body });
+  const assign = vi.fn();
 
-      const submitButton = wrapper.findComponent({ name: "Button" });
-      expect(submitButton.exists()).toBe(true);
-      expect(submitButton.props("loading")).toBe(false);
-      expect(submitButton.props("disabled")).toBeFalsy();
-    });
+  type Wrapper = ReturnType<typeof render>;
 
-    it("renders the input login correctly on initial load", () => {
-      const wrapper = mount(LoginView);
+  async function fill(wrapper: Wrapper, email: string, password: string) {
+    await getByLabel(wrapper, "Email").setValue(email);
+    await getByLabel(wrapper, "Password").setValue(password);
+  }
 
-      const usernameInput = wrapper.findComponent({ name: "InputText" });
-      expect(usernameInput.exists()).toBe(true);
-      expect(usernameInput.props("disabled")).toBeFalsy();
-    });
+  async function submit(wrapper: Wrapper) {
+    await getButtonByText(wrapper, "Sign In").trigger("click");
+    await flushPromises();
+  }
 
-    it("renders the input password correctly on initial load", () => {
-      const wrapper = mount(LoginView);
+  function deferSignIn() {
+    let resolve!: (response: { error: { name: string; message: string } | null }) => void;
+    signIn.mockReturnValue(new Promise((done) => (resolve = done)));
+    return resolve;
+  }
 
-      const passwordInput = wrapper.findComponent({ name: "Password" });
-      expect(passwordInput.exists()).toBe(true);
-      expect(passwordInput.props("disabled")).toBeFalsy();
-    });
-
-    it("updates form data when user types in inputs", async () => {
-      const wrapper = mount(LoginView);
-
-      const usernameInput = wrapper.find("input#email");
-      const passwordInput = wrapper.find("input#password");
-
-      await Promise.all([usernameInput.setValue("test@example.com"), passwordInput.setValue("password123")]);
-
-      // @ts-expect-error form is private
-      expect(wrapper.vm.login).toBe("test@example.com");
-      // @ts-expect-error form is private
-      expect(wrapper.vm.password).toBe("password123");
-    });
+  beforeEach(() => {
+    signIn.mockReset();
+    signIn.mockResolvedValue({ error: null });
+    assign.mockReset();
+    vi.stubGlobal("location", { href: "http://localhost:3000/auth/login", assign });
   });
 
-  describe("submit", () => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-    });
+  it("should let the user fill the form and sign in at first", () => {
+    const wrapper = render();
 
-    const submitForm = async (wrapper: VueWrapper) => {
-      await Promise.all([
-        wrapper.find("input#email").setValue("test@example.com"),
-        wrapper.find("input#password").setValue("password123"),
-      ]);
-      await wrapper.find("form").trigger("submit.prevent");
-    };
+    expect(getByLabel(wrapper, "Email").attributes("disabled")).toBeUndefined();
+    expect(getByLabel(wrapper, "Password").attributes("disabled")).toBeUndefined();
+    expect(getButtonByText(wrapper, "Sign In").attributes("disabled")).toBeUndefined();
+  });
 
-    it("loading should toggles", async () => {
-      const wrapper = mount(LoginView);
-      const submitButton = wrapper.findComponent({ name: "Button" });
+  it("should sign in with the typed email and password", async () => {
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "password123");
 
-      await submitForm(wrapper);
+    await submit(wrapper);
 
-      expect(submitButton.props("loading")).toBe(true);
+    expect(signIn).toHaveBeenCalledExactlyOnceWith({ email: "test@example.com", password: "password123" });
+  });
 
-      resolveSignIn({ error: null });
-      await flushPromises();
+  it("should stop the browser from submitting the form itself", async () => {
+    const submitted = vi.fn();
+    document.addEventListener("submit", (event) => submitted(event.defaultPrevented), { once: true });
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "password123");
 
-      expect(submitButton.props("loading")).toBe(false);
-    });
+    await submit(wrapper);
 
-    it("should navigates on success", async () => {
-      vi.stubGlobal("location", {
-        href: "http://localhost:3000/",
-        assign: vi.fn(),
-      });
+    expect(submitted).toHaveBeenCalledExactlyOnceWith(true);
+  });
 
-      const wrapper = mount(LoginView);
+  it("should navigate to the home page after a successful sign in", async () => {
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "password123");
 
-      await submitForm(wrapper);
-      resolveSignIn({ error: null });
-      await flushPromises();
+    await submit(wrapper);
 
-      expect(window.location.assign).toHaveBeenCalledExactlyOnceWith("/");
-    });
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/");
+    expect(queryByRole(wrapper, "alert").exists()).toBe(false);
+  });
 
-    it("should call toast on error", async () => {
-      const wrapper = mount(LoginView);
+  it("should show the error name and text when sign in fails", async () => {
+    signIn.mockResolvedValue({ error: { name: "AuthApiError", message: "Invalid login credentials" } });
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "wrong");
 
-      await submitForm(wrapper);
-      resolveSignIn({ error: { name: "AuthError", message: "Invalid credentials" } });
-      await flushPromises();
+    await submit(wrapper);
 
-      expect(toast.add).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          severity: "error",
-          summary: "AuthError",
-          detail: "Invalid credentials",
-          life: 3000,
-        }),
-      );
-    });
+    expect(getByRole(wrapper, "alert").text()).toContain("AuthApiError");
+    expect(getByRole(wrapper, "alert").text()).toContain("Invalid login credentials");
+  });
 
-    it("should not sign in with empty credentials", async () => {
-      const wrapper = mount(LoginView);
+  it("should not navigate when sign in fails", async () => {
+    signIn.mockResolvedValue({ error: { name: "AuthApiError", message: "Invalid login credentials" } });
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "wrong");
 
-      await wrapper.find("form").trigger("submit.prevent");
-      await flushPromises();
+    await submit(wrapper);
 
-      expect(wrapper.findComponent({ name: "Button" }).props("loading")).toBe(false);
-      expect(toast.add).not.toHaveBeenCalled();
-    });
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("should disable the button and the fields while sign in is pending", async () => {
+    deferSignIn();
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "password123");
+
+    await submit(wrapper);
+
+    expect(getByLabel(wrapper, "Email").attributes("disabled")).toBeDefined();
+    expect(getByLabel(wrapper, "Password").attributes("disabled")).toBeDefined();
+    expect(getButtonByText(wrapper, "Sign In").attributes("disabled")).toBeDefined();
+  });
+
+  it.each([
+    { result: "succeeds", error: null },
+    { result: "fails", error: { name: "AuthApiError", message: "Invalid login credentials" } },
+  ])("should enable the button and the fields again after sign in $result", async ({ error }) => {
+    const resolveSignIn = deferSignIn();
+    const wrapper = render();
+    await fill(wrapper, "test@example.com", "password123");
+    await submit(wrapper);
+
+    resolveSignIn({ error });
+    await flushPromises();
+
+    expect(getByLabel(wrapper, "Email").attributes("disabled")).toBeUndefined();
+    expect(getByLabel(wrapper, "Password").attributes("disabled")).toBeUndefined();
+    expect(getButtonByText(wrapper, "Sign In").attributes("disabled")).toBeUndefined();
+  });
+
+  it.each([
+    { empty: "the email is empty", email: "", password: "password123" },
+    { empty: "the password is empty", email: "test@example.com", password: "" },
+    { empty: "both fields are empty", email: "", password: "" },
+  ])("should not sign in when $empty", async ({ email, password }) => {
+    const wrapper = render();
+    await fill(wrapper, email, password);
+
+    await submit(wrapper);
+
+    expect(signIn).not.toHaveBeenCalled();
   });
 });

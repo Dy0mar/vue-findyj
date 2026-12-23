@@ -208,3 +208,23 @@ export function getByPlaceholder(wrapper: WrapperSelector, value: string) {
   }
   return element;
 }
+
+/**
+ * Finds the form field bound to the single `<label>` whose visible text, trimmed, equals the given text.
+ * Throws when no label or more than one label matches, or the label has no field.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param text - The exact visible text of the label.
+ * @returns The DOMWrapper of the labelled field.
+ */
+export function getByLabel(wrapper: WrapperSelector, text: string) {
+  const labels = wrapper.findAll("label").filter((label) => label.text().trim() === text);
+  if (labels.length !== 1) {
+    throw new Error(`Expected one label with text "${text}", found ${labels.length}`);
+  }
+  const field = wrapper.find(`[id='${labels[0]!.attributes("for")}']`);
+  if (!field.exists()) {
+    throw new Error(`Unable to find the field labelled "${text}"`);
+  }
+  return field;
+}

@@ -1,17 +1,19 @@
-import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { enableAutoUnmount } from "@vue/test-utils";
+import { afterEach, describe, expect, it } from "vitest";
+import { defineComponent, h } from "vue";
+import { sMounter } from "test/utils/options";
+import { getParagraphByText } from "test/utils/selector";
 import AuthView from "src/views/auth/AuthView.vue";
 
+enableAutoUnmount(afterEach);
+
 describe("AuthView", () => {
-  it("should render the component", () => {
-    const wrapper = mount(AuthView);
+  const RouterView = defineComponent({ render: () => h("p", "Routed page") });
+  const render = sMounter(AuthView, { global: { stubs: { RouterView } } });
 
-    expect(wrapper.exists()).toBe(true);
-  });
+  it("should show the routed page", () => {
+    const wrapper = render();
 
-  it("should has RouterView", () => {
-    const wrapper = mount(AuthView);
-
-    expect(wrapper.findComponent({ name: "RouterView" }).exists()).toBe(true);
+    expect(getParagraphByText(wrapper, "Routed page").text()).toBe("Routed page");
   });
 });
