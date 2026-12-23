@@ -21,3 +21,10 @@ export async function callQueryFn<T extends Record<any, any>>(query: T) {
     meta: undefined,
   });
 }
+
+/**
+ * Gives requests and leave transitions time to happen. Use before asserting that something did NOT happen.
+ */
+export function waitForSideEffects() {
+  return new Promise((resolve) => setTimeout(resolve, 100));
+}

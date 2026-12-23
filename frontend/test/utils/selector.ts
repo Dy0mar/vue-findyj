@@ -228,3 +228,45 @@ export function getByLabel(wrapper: WrapperSelector, text: string) {
   }
   return field;
 }
+
+function getDialogHeader(dialog: Element) {
+  const header = Array.from(dialog.children).find((child) => child.textContent?.trim());
+  return header?.textContent?.trim() ?? "";
+}
+
+/**
+ * Finds the header texts of all elements with the `dialog` role, trimmed.
+ * The header is the first block of the dialog that has text, so this covers dialogs and modal drawers.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The texts in document order; empty when no dialog is open.
+ */
+export function queryAllDialogHeaders(wrapper: WrapperSelector) {
+  return wrapper.findAll("[role='dialog']").map((dialog) => getDialogHeader(dialog.element));
+}
+
+/**
+ * Finds the single element with the `dialog` role and the given header text.
+ * Throws when no dialog or more than one dialog matches.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param header - The exact visible text of the dialog header.
+ * @returns The DOMWrapper of the found dialog.
+ */
+export function getDialogByHeader(wrapper: WrapperSelector, header: string) {
+  const dialogs = wrapper.findAll("[role='dialog']").filter((dialog) => getDialogHeader(dialog.element) === header);
+  if (dialogs.length !== 1) {
+    throw new Error(`Expected one dialog with header "${header}", found ${dialogs.length}`);
+  }
+  return dialogs[0]!;
+}
+
+/**
+ * Finds the texts of all list items, trimmed.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The texts in document order; empty when there are no list items.
+ */
+export function queryAllListItemTexts(wrapper: WrapperSelector) {
+  return wrapper.findAll("li").map((item) => item.text().trim());
+}
