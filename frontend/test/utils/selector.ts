@@ -270,3 +270,29 @@ export function getDialogByHeader(wrapper: WrapperSelector, header: string) {
 export function queryAllListItemTexts(wrapper: WrapperSelector) {
   return wrapper.findAll("li").map((item) => item.text().trim());
 }
+
+/**
+ * Finds a single list item whose visible text, trimmed, equals the given text.
+ * Throws when no item or more than one item matches.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @param text - The exact visible text of the item.
+ * @returns The DOMWrapper of the found item.
+ */
+export function getListItemByText(wrapper: WrapperSelector, text: string) {
+  const items = wrapper.findAll("li").filter((item) => item.text().trim() === text);
+  if (items.length !== 1) {
+    throw new Error(`Expected one list item with text "${text}", found ${items.length}`);
+  }
+  return items[0]!;
+}
+
+/**
+ * Finds the texts of all elements with the `alert` role, such as toast messages, trimmed.
+ *
+ * @param wrapper - The wrapper to search within.
+ * @returns The texts in document order; empty when there are no alerts.
+ */
+export function queryAllAlertTexts(wrapper: WrapperSelector) {
+  return wrapper.findAll("[role='alert']").map((alert) => alert.text().trim());
+}
