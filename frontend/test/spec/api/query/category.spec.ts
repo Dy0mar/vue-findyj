@@ -1,25 +1,68 @@
 import { http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
-
-import { HttpResponse, server } from "test/utils/server";
+import { effectScope } from "vue";
+import { useQuery } from "@tanstack/vue-query";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { queryClient } from "src/queryClient";
 import { categoryQuery } from "src/api/query/category";
-import { CategoryFactory } from "test/utils/factories/category";
-import { callQueryFn } from "test/utils/misc";
+import { HttpResponse, server } from "test/utils/server";
+import { waitForSideEffects } from "test/utils/misc";
+
+const categories = [
+  { id: 1, name: "Python" },
+  { id: 2, name: "Front-end" },
+];
+
+function serveCategories() {
+  const onRequest = vi.fn();
+  server.use(
+    http.get("/v1/api/categories", () => {
+      onRequest();
+      return HttpResponse.json(categories);
+    }),
+  );
+  return onRequest;
+}
+
+async function loadCategoryList() {
+  const scope = effectScope();
+  const query = scope.run(() => useQuery(categoryQuery.categoryList(), queryClient))!;
+  onTestFinished(() => scope.stop());
+  await query.suspense();
+  return { query, scope };
+}
 
 describe("categoryQuery", () => {
-  const data = new CategoryFactory().batch(1);
+  describe("categoryList", () => {
+    it("should give the consumer the categories from the server", async () => {
+      serveCategories();
 
-  beforeEach(() => {
-    server.use(
-      http.get(categoryQuery.client.path.list(), () => {
-        return HttpResponse.json(data);
-      }),
-    );
-  });
+      const { query } = await loadCategoryList();
 
-  it("correct response data", async () => {
-    const result = await callQueryFn(categoryQuery.categoryList());
+      expect(query.data.value).toEqual(categories);
+    });
 
-    expect(result).toStrictEqual(data);
+    it("should give a second consumer the loaded categories without another request", async () => {
+      const onRequest = serveCategories();
+      await loadCategoryList();
+
+      const { query } = await loadCategoryList();
+      await waitForSideEffects();
+
+      expect(query.data.value).toEqual(categories);
+      expect(onRequest).toHaveBeenCalledOnce();
+    });
+
+    it("should not request the categories again after the consumer is mounted again", async () => {
+      const onRequest = serveCategories();
+      const first = await loadCategoryList();
+      first.scope.stop();
+      await waitForSideEffects();
+
+      const { query } = await loadCategoryList();
+      await waitForSideEffects();
+
+      expect(query.data.value).toEqual(categories);
+      expect(onRequest).toHaveBeenCalledOnce();
+    });
   });
 });
