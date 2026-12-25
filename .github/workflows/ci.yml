@@ -41,6 +41,9 @@ jobs:
       - name: Run Tests
         run: pnpm run test:coverage
 
+      - name: Run Tests In Shuffled Order
+        run: pnpm run test:shuffle
+
       - name: Coveralls
         uses: coverallsapp/github-action@v2
         with:

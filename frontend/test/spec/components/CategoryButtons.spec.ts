@@ -1,76 +1,167 @@
-import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createRouterMock, injectRouterMock } from "vue-router-mock";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it } from "vitest";
+import { getRouter } from "vue-router-mock";
 import { sMounter } from "test/utils/options";
-import { getByAriaLabel } from "test/utils/selector";
+import {
+  getButtonByText,
+  getByRole,
+  getOptionByText,
+  queryAllButtonTexts,
+  queryAllOptionTexts,
+} from "test/utils/selector";
 import CategoryButtons from "src/components/CategoryButtons.vue";
 
-// fixme: Select matchMedia is not a function workaround
-// fixme: update primevue, check and remove it
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: vi.fn().mockImplementation((query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(), // Deprecated
-    removeListener: vi.fn(), // Deprecated
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
-});
+enableAutoUnmount(afterEach);
 
 describe("CategoryButtons", () => {
-  const router = createRouterMock();
-  const categories = ["foo", "bar"];
-  const render = sMounter(CategoryButtons, { props: { categories } });
+  const categories = ["Python", "Vue", "QA"];
+  const render = sMounter(CategoryButtons, { props: { categories: [] as string[] } });
 
-  beforeEach(() => {
-    router.reset();
-    injectRouterMock(router);
-  });
-
-  it("should mount successfully", async () => {
+  async function renderLoaded() {
     const wrapper = render();
-    expect(wrapper.exists()).toBe(true);
+    await wrapper.setProps({ categories });
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("should show a button for every category", async () => {
+    const wrapper = render({ props: { categories } });
+    await flushPromises();
+
+    expect(queryAllButtonTexts(wrapper)).toStrictEqual(["Python", "Vue", "QA"]);
   });
 
-  it("should init from query param category", async () => {
-    await router.setQuery({ category: "bar" });
-    const wrapper = render({ props: { categories: [] } });
+  it("should offer every category in the select", async () => {
+    const wrapper = await renderLoaded();
+
+    await getByRole(wrapper, "combobox").trigger("click");
+
+    expect(queryAllOptionTexts(wrapper)).toStrictEqual(["Python", "Vue", "QA"]);
+  });
+
+  it("should show the buttons of a new category list", async () => {
+    const wrapper = await renderLoaded();
+
+    await wrapper.setProps({ categories: ["Go", "Rust"] });
+
+    expect(queryAllButtonTexts(wrapper)).toStrictEqual(["Go", "Rust"]);
+  });
+
+  it("should offer only the new categories in the select after the list is replaced", async () => {
+    const wrapper = await renderLoaded();
+    await wrapper.setProps({ categories: ["Go", "Rust"] });
+
+    await getByRole(wrapper, "combobox").trigger("click");
+
+    expect(queryAllOptionTexts(wrapper)).toStrictEqual(["Go", "Rust"]);
+  });
+
+  it.each([
+    { name: "a known category", category: "Vue", selected: "Vue" },
+    { name: "an unknown category", category: "Go", selected: "Python" },
+    { name: "no category", category: undefined, selected: "Python" },
+    { name: "repeated categories", category: ["Vue", "QA"], selected: "Python" },
+  ])("should select $selected when categories arrive and the URL has $name", async ({ category, selected }) => {
+    await getRouter().setQuery({ category, search: "django" });
+    const wrapper = render();
+
     await wrapper.setProps({ categories });
-    expect(wrapper.findComponent({ name: "Select" }).props("modelValue")).toBe("bar");
+    await flushPromises();
+
+    expect(getByRole(wrapper, "combobox").text()).toBe(selected);
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category: selected, search: "django" });
+  });
+
+  it("should select the category added to the URL before categories arrive", async () => {
+    const wrapper = render();
+    await getRouter().setQuery({ category: "QA" });
+
+    await wrapper.setProps({ categories });
+    await flushPromises();
+
+    expect(getByRole(wrapper, "combobox").text()).toBe("QA");
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category: "QA" });
+  });
+
+  it("should select a category when a filled list follows an empty one", async () => {
+    const wrapper = render();
+    await wrapper.setProps({ categories: [] });
+
+    await wrapper.setProps({ categories });
+    await flushPromises();
+
+    expect(getByRole(wrapper, "combobox").text()).toBe("Python");
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category: "Python" });
+  });
+
+  it.each([
+    { from: "Vue", category: "Python" },
+    { from: "Python", category: "Vue" },
+    { from: "Python", category: "QA" },
+  ])("should switch to $category when its button is clicked", async ({ from, category }) => {
+    await getRouter().setQuery({ category: from, search: "django" });
+    const wrapper = await renderLoaded();
+
+    await getButtonByText(wrapper, category).trigger("click");
+    await flushPromises();
+
+    expect(getByRole(wrapper, "combobox").text()).toBe(category);
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category, search: "django" });
+  });
+
+  it.each([
+    { from: "Vue", category: "Python" },
+    { from: "Python", category: "Vue" },
+    { from: "Python", category: "QA" },
+  ])("should switch to $category when it is chosen in the select", async ({ from, category }) => {
+    await getRouter().setQuery({ category: from, search: "django" });
+    const wrapper = await renderLoaded();
+    await getByRole(wrapper, "combobox").trigger("click");
+
+    await getOptionByText(wrapper, category).trigger("mousedown");
+    await flushPromises();
+
+    expect(getByRole(wrapper, "combobox").text()).toBe(category);
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category, search: "django" });
+  });
+
+  it("should keep query parameters added after mount when a category is clicked", async () => {
+    const wrapper = await renderLoaded();
+    await getRouter().setQuery({ category: "Python", search: "django" });
+
+    await getButtonByText(wrapper, "Vue").trigger("click");
+    await flushPromises();
+
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category: "Vue", search: "django" });
+  });
+
+  it("should replace the history entry when a category is clicked", async () => {
+    const wrapper = await renderLoaded();
+
+    await getButtonByText(wrapper, "Vue").trigger("click");
+    await flushPromises();
+
+    expect(getRouter().replace).toHaveBeenLastCalledWith({ query: { category: "Vue" } });
+    expect(getRouter().push).not.toHaveBeenCalled();
   });
 
   it("should keep the selection when categories become empty", async () => {
-    const wrapper = render();
+    await getRouter().setQuery({ category: "Vue" });
+    const wrapper = await renderLoaded();
+
     await wrapper.setProps({ categories: [] });
     await flushPromises();
-    expect(wrapper.findComponent({ name: "Select" }).props("modelValue")).toBeUndefined();
+
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category: "Vue" });
   });
 
-  describe("Button", () => {
-    it("should change query category on button click", async () => {
-      const wrapper = render();
+  it("should keep the first selection when the category list is replaced", async () => {
+    await getRouter().setQuery({ category: "Vue" });
+    const wrapper = await renderLoaded();
 
-      const category = categories[0]!;
-      await getByAriaLabel(wrapper, category).trigger("click");
-      expect(router.replace).toHaveBeenCalledWith({
-        query: expect.objectContaining({ category }),
-      });
-    });
-  });
+    await wrapper.setProps({ categories: ["Go", "Rust"] });
+    await flushPromises();
 
-  describe("Select", () => {
-    it("should change query category on select", async () => {
-      const wrapper = render();
-
-      await wrapper.findComponent({ name: "Select" }).vm.$emit("update:modelValue", categories[0]);
-      await flushPromises();
-      expect(router.replace).toHaveBeenCalledWith({
-        query: expect.objectContaining({ category: "foo" }),
-      });
-    });
+    expect(getRouter().currentRoute.value.query).toStrictEqual({ category: "Vue" });
   });
 });

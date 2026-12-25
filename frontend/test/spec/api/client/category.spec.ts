@@ -1,23 +1,20 @@
-import { http } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
-
-import { HttpResponse, server } from "test/utils/server";
+import { describe, expect, it } from "vitest";
 import { categoryClient } from "src/api/client/category";
-import { CategoryFactory } from "test/utils/factories/category";
+import { serveEndpoint } from "test/utils/endpoint";
 
 describe("categoryClient", () => {
-  const data = new CategoryFactory().batch(1);
+  it("should GET the categories without parameters and return them", async () => {
+    const categories = [{ id: 1, name: "Python" }];
+    const onRequest = serveEndpoint("get", "/v1/api/categories", categories);
 
-  beforeAll(() => {
-    server.use(
-      http.get(categoryClient.path.list(), () => {
-        return HttpResponse.json(data);
-      }),
-    );
-  });
-
-  it("correct response data", async () => {
     const response = await categoryClient.categoryList();
-    expect(response.data).toStrictEqual(data);
+
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith({
+      method: "GET",
+      path: "/v1/api/categories",
+      query: {},
+      body: undefined,
+    });
+    expect(response.data).toEqual(categories);
   });
 });

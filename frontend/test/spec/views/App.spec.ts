@@ -1,17 +1,38 @@
-import { describe, expect, it } from "vitest";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it } from "vitest";
+import { defineComponent, h } from "vue";
 import { sMounter } from "test/utils/options";
+import { getButtonByText, getByRole, getParagraphByText } from "test/utils/selector";
+import { useMessage } from "src/hooks/useMessage";
 import App from "src/App.vue";
 
-describe("App", () => {
-  const render = sMounter(App, { shallow: true });
+enableAutoUnmount(afterEach);
 
-  it("should render the component", () => {
+describe("App", () => {
+  const RouterView = defineComponent({
+    setup() {
+      const { successMessage } = useMessage();
+      return () => [
+        h("p", "Routed page"),
+        h("button", { onClick: () => successMessage("Saved", "Changes are stored") }, "Save"),
+      ];
+    },
+  });
+  const render = sMounter(App, { global: { stubs: { RouterView } } });
+
+  it("should show the routed page", () => {
     const wrapper = render();
-    expect(wrapper.exists()).toBe(true);
+
+    expect(getParagraphByText(wrapper, "Routed page").text()).toBe("Routed page");
   });
 
-  it.each(["Toast", "RouterView"])("should has %s component", (name) => {
+  it("should show a toast message added by the routed page", async () => {
     const wrapper = render();
-    expect(wrapper.findComponent({ name }).exists()).toBe(true);
+
+    await getButtonByText(wrapper, "Save").trigger("click");
+    await flushPromises();
+
+    expect(getByRole(wrapper, "alert").text()).toContain("Saved");
+    expect(getByRole(wrapper, "alert").text()).toContain("Changes are stored");
   });
 });

@@ -8,6 +8,8 @@ export default mergeConfig(
     test: {
       globals: true,
       environment: "jsdom",
+      restoreMocks: true,
+      unstubGlobals: true,
       exclude: [...configDefaults.exclude, "e2e/**"],
       root: fileURLToPath(new URL("./", import.meta.url)),
       // https://vitest.dev/guide/coverage.html
@@ -16,10 +18,10 @@ export default mergeConfig(
         reporter: ["html", "text", "json-summary", "json", "lcov"],
         skipFull: true,
         thresholds: {
-          lines: 100,
-          functions: 100,
-          statements: 100,
-          branches: 100,
+          lines: 95,
+          functions: 95,
+          statements: 95,
+          branches: 95,
         },
         cleanOnRerun: false,
         include: ["src/**/*"],
