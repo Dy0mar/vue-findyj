@@ -94,13 +94,16 @@ describe("VacancyCard", () => {
     expect(disabledButtonLabels(wrapper)).toStrictEqual([]);
   });
 
-  it.each(statusButtons)("should disable only the $label button when the vacancy status is $status", ({ label, status }) => {
-    const vacancy = new VacancyDetailOutFactory({ status }).create();
+  it.each(statusButtons)(
+    "should disable only the $label button when the vacancy status is $status",
+    ({ label, status }) => {
+      const vacancy = new VacancyDetailOutFactory({ status }).create();
 
-    const wrapper = render({ props: { vacancy } });
+      const wrapper = render({ props: { vacancy } });
 
-    expect(disabledButtonLabels(wrapper)).toStrictEqual([label]);
-  });
+      expect(disabledButtonLabels(wrapper)).toStrictEqual([label]);
+    },
+  );
 
   it("should emit selected once when the card is clicked", async () => {
     const vacancy = new VacancyDetailOutFactory().create();
@@ -120,12 +123,15 @@ describe("VacancyCard", () => {
     expect(wrapper.emitted("selected")).toBeUndefined();
   });
 
-  it.each(statusButtons)("should emit change-status with $status when $label button clicked", async ({ label, status }) => {
-    const vacancy = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).create();
-    const wrapper = render({ props: { vacancy } });
+  it.each(statusButtons)(
+    "should emit change-status with $status when $label button clicked",
+    async ({ label, status }) => {
+      const vacancy = new VacancyDetailOutFactory({ status: VacancyStatus.NEW }).create();
+      const wrapper = render({ props: { vacancy } });
 
-    await getButtonByText(wrapper, label).trigger("click");
+      await getButtonByText(wrapper, label).trigger("click");
 
-    expect(wrapper.emitted("change-status")).toStrictEqual([[{ ...vacancy, status }]]);
-  });
+      expect(wrapper.emitted("change-status")).toStrictEqual([[{ ...vacancy, status }]]);
+    },
+  );
 });

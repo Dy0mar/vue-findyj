@@ -153,7 +153,7 @@ cd backend-hono && npx supabase functions serve api --env-file supabase/function
 
 ### Run all checks (frontend)
 ```bash
-cd frontend && pnpm lint:oxlint && pnpm lint:eslint && pnpm type-check && pnpm test:coverage
+cd frontend && pnpm lint:oxlint && pnpm lint:eslint && pnpm prettier:check && pnpm type-check && pnpm test:coverage
 ```
 
 ### Add new API client

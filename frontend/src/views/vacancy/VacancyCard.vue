@@ -56,7 +56,13 @@ function onCardClick(event: MouseEvent) {
         </h3>
         <div class="flex flex-col">
           <span class="text-sm text-gray-500 whitespace-nowrap">{{ vacancy.date }}</span>
-          <i v-if="hasDescription" class="pi pi-check" style="color: green" role="img" aria-label="has full description"></i>
+          <i
+            v-if="hasDescription"
+            class="pi pi-check"
+            style="color: green"
+            role="img"
+            aria-label="has full description"
+          ></i>
           <i v-else class="pi pi-times" style="color: red" role="img" aria-label="no full description"></i>
         </div>
       </div>

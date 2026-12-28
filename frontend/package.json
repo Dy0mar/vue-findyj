@@ -13,9 +13,11 @@
     "test:mutation": "stryker run",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
-    "lint:oxlint": "oxlint . --fix -D correctness --ignore-path .gitignore",
-    "lint:eslint": "eslint . --fix",
+    "lint:oxlint": "oxlint . -D correctness --ignore-path .gitignore",
+    "lint:eslint": "eslint .",
     "lint": "run-s lint:*",
+    "fix:oxlint": "oxlint . --fix -D correctness --ignore-path .gitignore",
+    "fix:eslint": "eslint . --fix",
     "prettier:fix": "prettier '**/*.*' --write",
     "prettier:check": "prettier . --check",
     "ci": "run-s lint prettier:check type-check test:ci"

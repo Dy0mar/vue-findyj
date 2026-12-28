@@ -1,6 +1,9 @@
 .idea
 .pnpm-store
 coverage
+reports
+.stryker-tmp
+.omc
 dist
 public
 node_modules
