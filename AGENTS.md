@@ -24,7 +24,7 @@ GitHub: https://github.com/Dy0mar/vue-findyj
 | Tailwind CSS | ^4.1.17 |
 | mitt (event bus) | ^3.0.1 |
 | Supabase JS | ^2.87.1 |
-| Vitest | ^3.2.4 |
+| Vitest | ^5.1.0 |
 | vue-tsc | ^3.1.8 |
 
 ### Backend

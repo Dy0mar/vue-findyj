@@ -8,7 +8,9 @@
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "test:coverage": "vitest run --coverage",
+    "test:shuffle": "vitest run --sequence.shuffle",
     "test:ci": "NODE_OPTIONS='--trace-deprecation' vitest run --coverage",
+    "test:mutation": "stryker run",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
     "lint:oxlint": "oxlint . --fix -D correctness --ignore-path .gitignore",
@@ -32,6 +34,8 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/vue-query-devtools": "^6.3.8",
     "@tsconfig/node24": "^24.0.5",
