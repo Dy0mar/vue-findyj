@@ -10,32 +10,8 @@ GitHub: https://github.com/Dy0mar/vue-findyj
 
 ## Tech Stack
 
-### Frontend
-
-| Технологія | Версія |
-|---|---|
-| Vue 3 (Composition API, `<script setup>`) | ^3.5.25 |
-| TypeScript | ~5.8.3 |
-| Vite | ^7.2.7 |
-| vue-router | ^4.6.3 |
-| PrimeVue | ^4.5.2 |
-| TanStack Query (vue-query) | ^5.92.1 |
-| Axios | ^1.13.2 |
-| Tailwind CSS | ^4.1.17 |
-| mitt (event bus) | ^3.0.1 |
-| Supabase JS | ^2.87.1 |
-| Vitest | ^5.1.0 |
-| vue-tsc | ^3.1.8 |
-
-### Backend
-
-| Технологія | Примітка |
-|---|---|
-| Deno (Supabase Edge Functions) | Runtime |
-| Hono | Web framework |
-| Supabase PostgreSQL 17 | Database |
-| @supabase/supabase-js | DB access |
-| deno-dom (DOMParser) | HTML parsing |
+- **Frontend:** Vue 3 (Composition API, `<script setup>`), TypeScript, Vite, vue-router, PrimeVue, TanStack Query (vue-query), Axios, Tailwind CSS, mitt, Supabase JS, Vitest. Версії: [frontend/package.json](frontend/package.json).
+- **Backend:** Deno (Supabase Edge Functions), Hono, Supabase PostgreSQL 17, `@supabase/supabase-js`, deno-dom. Версії: [api/deno.json](backend-hono/supabase/functions/api/deno.json).
 
 ## Project Structure
 
@@ -80,31 +56,33 @@ vue-findyj/
 
 ## Database Schema
 
-### Tables
+Джерело правди: `backend-hono/supabase/migrations/`. Таблиць `test_*` у міграціях немає.
 
 **vacancies** / **test_vacancies**
 
 | Column | Type | Notes |
 |---|---|---|
-| id | int8 (PK) | Auto |
-| v_id | int8 | External vacancy ID |
-| title | text | |
-| description | text | |
-| link | text | URL |
-| date | text | |
-| company | text | |
-| salary | text | |
-| cities | text | |
-| status | text | enum: new, interesting, not_interesting, not_suitable, banned, inactive, english, applied |
-| read | bool | |
-| category_id | int4 (FK → categories.id) | |
-| created_at | timestamptz | |
+| id | bigint (PK) | Identity |
+| v_id | bigint, not null | External vacancy ID, без unique |
+| title | varchar | |
+| description | varchar | Короткий опис зі списку |
+| full_description | text, not null | HTML повного опису, default `''` |
+| badges | text[], not null | default `{}` |
+| link | varchar | URL |
+| date | varchar | |
+| company | varchar | |
+| salary | varchar | |
+| cities | varchar | |
+| status | varchar, not null | default `new`; у БД не обмежено, значення у `VacancyStatus`: new, interesting, not_interesting, not_suitable, banned, inactive, english, applied |
+| read | boolean, not null | default `false` |
+| category_id | bigint (FK → categories.id) | nullable |
+| created_at | timestamptz, not null | default `now()` |
 
 **categories** / **test_categories**: id, name
 
-**titlestopword** / **test_titlestopword**: id, word
+**titlestopword** / **test_titlestopword**: id, word (unique)
 
-**descriptionstopword** / **test_descriptionstopword**: id, word
+**descriptionstopword** / **test_descriptionstopword**: id, word (unique)
 
 ## API Endpoints
 
@@ -176,6 +154,40 @@ cd frontend && pnpm lint:oxlint && pnpm lint:eslint && pnpm prettier:check && pn
   - Run: `cd backend-hono/supabase/functions/api && deno test`
   - Uses `test_` prefixed tables in test mode
   - Test factories in `tests/test-utils/`
+
+### Правила тестів
+
+Кожен новий або переписаний тест має їм відповідати.
+
+1. **Тестувати поведінку, а не реалізацію.** Не звертатися до `wrapper.vm.*` і не використовувати `@ts-expect-error` для доступу до приватного стану. Не викликати `vm.$emit` дочірнього компонента замість дії користувача.
+2. **Шукати елементи так, як їх бачить користувач.** Порядок пріоритету за [Testing Library](https://testing-library.com/docs/queries/about/#priority): role з accessible name (текст або `aria-label`), label, placeholder, видимий текст, alt, title, і лише в крайньому разі `data-testid`. Не за `id`, позицією (`findAll("p")[0]`), CSS-класом чи структурою розмітки. Бібліотеку `@testing-library/vue` не підключати: пошук робити через власні хелпери в `test/utils/selector.ts` (наприклад, `getButtonByText`), а якщо потрібного немає, додати його туди.
+3. **Очікування задаються конкретними значеннями.** Не обчислювати expected з даних компонента або з того самого коду, що тестується.
+4. **Без слабких заперечень.** Не використовувати `not.toHaveBeenCalledOnce()`, `not.toHaveBeenCalledExactlyOnceWith()`. Замість них `not.toHaveBeenCalled()` або позитивна перевірка точних викликів.
+5. **Без тестів, які нічого не перевіряють:** `exists()` після mount, `toBeDefined()` на результаті, перевірки конфігурації бібліотек (`staleTime`, `enabled`).
+6. **AAA (Arrange, Act, Assert).** Рівно один Act у тесті. Частини розділені порожнім рядком, без коментарів. Підготовка під конкретний тест пишеться в самому тесті. Виняток: тест-історія, що перевіряє зміну стану в часі (наприклад, реакцію на `setProps`): допускається послідовність Act → Assert → Act → Assert, кожен крок відділений порожнім рядком, а назва тесту описує перехід.
+   - **Що є Act у компонентному тесті.** Якщо тест перевіряє лише результат рендеру, Act — це `render()`/`mount()`: підготовка (фабрика, `server.use`, `router.setQuery`, `vi.stubGlobal`) відділяється від нього порожнім рядком, а пошук елемента (`findComponent`, `getBy…`) іде разом з `expect` у частині Assert. Якщо після рендеру є дія користувача або зміна вхідних даних (click, `setValue`, `setProps`, `$emit`), то `render()` належить до Arrange, а Act — ця дія.
+   - До Act належить і очікування її наслідків одразу після неї (`await flushPromises()`, `await nextTick()`, `await vi.runAllTimersAsync()`).
+   - `expect` перед Act (перевірка початкового стану) — це не AAA. Такий тест розбивається на два: окремий тест на початковий стан і окремий на зміну.
+7. **Ізоляція.** `beforeAll` лише для незмінної базової підготовки. Перевизначення MSW через `server.use` усередині тесту. Глобальні значення через `vi.stubGlobal`, а не `Object.defineProperty`. Тест не повинен залежати від порядку виконання.
+8. **Детерміновані дані.** Поля, від яких залежить результат тесту, задаються явно у фабриці, а не лишаються випадковими.
+9. **Покриття не є метою.** Тест, який не впаде при зламаному коді, гірший за відсутність тесту.
+10. **Без циклів і умов у тестах** (Conditional Test Logic, Meszaros, «xUnit Test Patterns»). Ніяких `for`, `forEach`, `if` у тілі тесту: вони ховають, скільки перевірок реально виконалось, і цикл може тихо відпрацювати нуль разів. Кілька кейсів оформлювати через `it.each`, щоб кожен кейс був окремим тестом із власним Act.
+
+## Спільні ресурси
+
+Кілька агентів і worktree працюють на одній машині й ділять:
+
+- **Порт 3000:** dev-сервер фронтенду. Локальний бекенд приймає запити лише з дозволеного origin, тому інший порт дасть помилку CORS.
+- **Порти 54321–54323:** локальний Supabase (API, база, Studio).
+- **Базу даних:** одна на всі worktree. Бекенд-тести очищають таблиці `test_*`, тому лише один прогін за раз.
+
+Якщо порт зайнятий, не зупиняй чужий процес і не змінюй порт у конфізі: скажи користувачу.
+
+### Env-файли в новому worktree
+
+- `frontend/.env.local` копіюється автоматично через `.worktreeinclude`, якщо worktree створює Claude Code.
+- Після ручного `git worktree add` скопіюй його з основної копії репозиторію сам.
+- `frontend/.env` не копіювати: він вказує на віддалений Supabase.
 
 ## Key Architectural Decisions
 
